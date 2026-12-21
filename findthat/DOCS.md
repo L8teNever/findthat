@@ -4,9 +4,11 @@ Teile TikToks, Reels, YouTube-Videos oder beliebige Links an die **Home Assistan
 
 ## So geht's
 
-1. Add-on installieren und starten, „In Seitenleiste anzeigen“ ist automatisch an.
+1. Add-on installieren und starten. „In Seitenleiste anzeigen“ schaltet sich beim Start selbst ein.
 2. Am Handy in TikTok (oder einer anderen App) auf **Teilen** tippen und **Home Assistant** wählen.
-3. Der Link erscheint auf der FindThat-Seite, mit Titel, Autor und Vorschaubild.
+3. Die Home Assistant App öffnet sich direkt auf der FindThat-Seite, der Link steht ganz oben.
+
+Beim ersten Mal fragt Android nach der Berechtigung **„Über anderen Apps einblenden“** für Home Assistant. Die einmal erlauben, sonst kann sich die App nicht selbst öffnen. Auf dem iPhone geht das automatische Öffnen nicht.
 
 Eine Automation brauchst du nicht. Das Add-on hört selbst auf das Event `mobile_app.share`.
 
@@ -14,6 +16,7 @@ Eine Automation brauchst du nicht. Das Add-on hört selbst auf das Event `mobile
 
 | Option | Beschreibung |
 | --- | --- |
+| `open_app` | Standard an. Öffnet nach dem Teilen die App auf dem Handy, von dem geteilt wurde (nur Android). |
 | `notify_service` | Optional. Benachrichtigung nach dem Speichern, z. B. `notify.mobile_app_pixel_8`. |
 
 ## Auf der Seite

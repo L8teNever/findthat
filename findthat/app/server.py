@@ -7,6 +7,7 @@ import logging
 import os
 import re
 import time
+import unicodedata
 import uuid
 from pathlib import Path
 from urllib.parse import quote, urlparse
@@ -24,6 +25,8 @@ PORT = int(os.environ.get("FINDTHAT_PORT", "8099"))
 SUPERVISOR_TOKEN = os.environ.get("SUPERVISOR_TOKEN", "")
 HA_WS = "ws://supervisor/core/websocket"
 HA_API = "http://supervisor/core/api"
+SUPERVISOR_API = "http://supervisor"
+ADDON_SLUG = os.environ.get("HOSTNAME", "findthat").replace("-", "_")
 
 UA = (
     "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 "
@@ -61,6 +64,11 @@ class Store:
 
     def find_url(self, url: str) -> dict | None:
         return next((i for i in self.items if url in (i["url"], i.get("final_url"))), None)
+
+
+def slugify(text: str) -> str:
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
 
 
 def platform_of(url: str) -> str:
@@ -156,6 +164,8 @@ class App:
         self.store = Store()
         self.session: aiohttp.ClientSession | None = None
         self.devices: dict[str, str] = {}
+        self.notify_services: set[str] = set()
+        self.panel_path = ADDON_SLUG
         self.options = load_options()
 
     # ---------- Eintrag anlegen ----------
@@ -200,8 +210,53 @@ class App:
         self.store.items.insert(0, item)
         self.store.save()
         log.info("Neu: %s (%s)", url, device)
+        if self.options.get("open_app", True) and raw.get("device_id"):
+            asyncio.create_task(self.open_app(raw["device_id"]))
         asyncio.create_task(self._enrich_and_notify(item))
         return item
+
+    def _auth(self) -> dict:
+        return {"Authorization": f"Bearer {SUPERVISOR_TOKEN}"}
+
+    async def open_app(self, device_id: str) -> None:
+        """Öffnet die Home-Assistant-App (Android) auf dem teilenden Handy direkt auf der FindThat-Seite."""
+        service = "mobile_app_" + slugify(self.devices.get(device_id, ""))
+        if service not in self.notify_services:
+            try:
+                async with self.session.get(f"{HA_API}/services", headers=self._auth()) as r:
+                    for dom in await r.json():
+                        if dom.get("domain") == "notify":
+                            self.notify_services = set(dom.get("services", {}))
+            except Exception as e:  # noqa: BLE001
+                log.warning("Dienste konnten nicht geladen werden: %s", e)
+        if service not in self.notify_services:
+            log.info("Kein Benachrichtigungsdienst für Gerät %s gefunden (%s)", device_id, service)
+            return
+        uri = f"homeassistant://navigate/{self.panel_path}?server=default"
+        try:
+            await self.session.post(
+                f"{HA_API}/services/notify/{service}",
+                headers=self._auth(),
+                json={
+                    "message": "command_activity",
+                    "data": {"intent_action": "android.intent.action.VIEW", "intent_uri": uri},
+                },
+            )
+            log.info("App geöffnet auf %s", service)
+        except Exception as e:  # noqa: BLE001
+            log.warning("App öffnen fehlgeschlagen: %s", e)
+
+    async def ensure_sidebar(self) -> None:
+        """Schaltet „In Seitenleiste anzeigen“ automatisch ein."""
+        try:
+            async with self.session.get(f"{SUPERVISOR_API}/addons/self/info", headers=self._auth()) as r:
+                info = (await r.json()).get("data", {})
+            if info and not info.get("ingress_panel"):
+                await self.session.post(f"{SUPERVISOR_API}/addons/self/options",
+                                        headers=self._auth(), json={"ingress_panel": True})
+                log.info("FindThat in der Seitenleiste eingeschaltet")
+        except Exception as e:  # noqa: BLE001
+            log.warning("Seitenleiste konnte nicht eingeschaltet werden: %s", e)
 
     async def _enrich_and_notify(self, item: dict) -> None:
         await enrich(self.session, self.store, item)
@@ -234,6 +289,8 @@ class App:
                         raise RuntimeError(f"Anmeldung fehlgeschlagen: {auth}")
                     await ws.send_json({"id": 1, "type": "config/device_registry/list"})
                     await ws.send_json({"id": 2, "type": "subscribe_events", "event_type": "mobile_app.share"})
+                    await ws.send_json({"id": 3, "type": "get_services"})
+                    await ws.send_json({"id": 4, "type": "get_panels"})
                     log.info("Mit Home Assistant verbunden, warte auf geteilte Links")
                     async for msg in ws:
                         if msg.type != aiohttp.WSMsgType.TEXT:
@@ -242,6 +299,12 @@ class App:
                         if data.get("id") == 1 and data.get("type") == "result":
                             for d in data.get("result") or []:
                                 self.devices[d["id"]] = d.get("name_by_user") or d.get("name") or d["id"]
+                        elif data.get("id") == 3 and data.get("type") == "result":
+                            self.notify_services = set((data.get("result") or {}).get("notify", {}))
+                        elif data.get("id") == 4 and data.get("type") == "result":
+                            for key, panel in (data.get("result") or {}).items():
+                                if (panel.get("config") or {}).get("addon") == ADDON_SLUG:
+                                    self.panel_path = panel.get("url_path") or key
                         elif data.get("type") == "event":
                             await self.add(data["event"].get("data", {}), "Home Assistant")
             except Exception as e:  # noqa: BLE001
@@ -299,6 +362,8 @@ class App:
 
     async def start(self, app: web.Application) -> None:
         self.session = aiohttp.ClientSession()
+        if SUPERVISOR_TOKEN:
+            asyncio.create_task(self.ensure_sidebar())
         app["listener"] = asyncio.create_task(self.ha_listener())
 
     async def stop(self, app: web.Application) -> None:
