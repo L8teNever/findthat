@@ -1,0 +1,323 @@
+"""FindThat – sammelt geteilte Links aus der Home-Assistant-App und zeigt sie auf einer Ingress-Seite."""
+
+import asyncio
+import html
+import json
+import logging
+import os
+import re
+import time
+import uuid
+from pathlib import Path
+from urllib.parse import quote, urlparse
+
+import aiohttp
+from aiohttp import web
+
+DATA_DIR = Path(os.environ.get("FINDTHAT_DATA", "/data"))
+ITEMS_FILE = DATA_DIR / "items.json"
+THUMB_DIR = DATA_DIR / "thumbs"
+OPTIONS_FILE = DATA_DIR / "options.json"
+STATIC_DIR = Path(__file__).parent / "static"
+PORT = int(os.environ.get("FINDTHAT_PORT", "8099"))
+
+SUPERVISOR_TOKEN = os.environ.get("SUPERVISOR_TOKEN", "")
+HA_WS = "ws://supervisor/core/websocket"
+HA_API = "http://supervisor/core/api"
+
+UA = (
+    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
+)
+URL_RE = re.compile(r"https?://[^\s<>\"']+")
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [findthat] %(message)s")
+log = logging.getLogger("findthat")
+
+
+def load_options() -> dict:
+    try:
+        return json.loads(OPTIONS_FILE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+class Store:
+    def __init__(self) -> None:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        THUMB_DIR.mkdir(parents=True, exist_ok=True)
+        try:
+            self.items: list[dict] = json.loads(ITEMS_FILE.read_text())
+        except (OSError, ValueError):
+            self.items = []
+
+    def save(self) -> None:
+        tmp = ITEMS_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.items, ensure_ascii=False, indent=1))
+        tmp.replace(ITEMS_FILE)
+
+    def get(self, item_id: str) -> dict | None:
+        return next((i for i in self.items if i["id"] == item_id), None)
+
+    def find_url(self, url: str) -> dict | None:
+        return next((i for i in self.items if url in (i["url"], i.get("final_url"))), None)
+
+
+def platform_of(url: str) -> str:
+    host = urlparse(url).netloc.lower()
+    for key, name in (
+        ("tiktok", "tiktok"),
+        ("instagram", "instagram"),
+        ("youtu", "youtube"),
+        ("reddit", "reddit"),
+        ("twitter", "x"),
+        ("x.com", "x"),
+        ("facebook", "facebook"),
+        ("fb.watch", "facebook"),
+        ("pinterest", "pinterest"),
+        ("pin.it", "pinterest"),
+    ):
+        if key in host:
+            return name
+    return "web"
+
+
+def meta_tag(page: str, prop: str) -> str:
+    for pattern in (
+        rf'<meta[^>]+(?:property|name)=["\']{prop}["\'][^>]+content=["\']([^"\']*)',
+        rf'<meta[^>]+content=["\']([^"\']*)["\'][^>]+(?:property|name)=["\']{prop}["\']',
+    ):
+        m = re.search(pattern, page, re.I)
+        if m:
+            return html.unescape(m.group(1)).strip()
+    return ""
+
+
+async def enrich(session: aiohttp.ClientSession, store: Store, item: dict) -> None:
+    """Kurzlinks auflösen, Titel/Autor/Vorschaubild holen."""
+    url = item["url"]
+    page = ""
+    try:
+        async with session.get(url, headers={"User-Agent": UA}, allow_redirects=True,
+                               timeout=aiohttp.ClientTimeout(total=20)) as r:
+            item["final_url"] = str(r.url).split("?")[0] if item["platform"] == "tiktok" else str(r.url)
+            if "text/html" in r.headers.get("Content-Type", ""):
+                page = (await r.content.read(600_000)).decode("utf-8", "ignore")
+    except Exception as e:  # noqa: BLE001
+        log.warning("Abruf fehlgeschlagen %s: %s", url, e)
+
+    target = item.get("final_url") or url
+    oembed = None
+    if item["platform"] == "tiktok":
+        oembed = f"https://www.tiktok.com/oembed?url={quote(target, safe='')}"
+    elif item["platform"] == "youtube":
+        oembed = f"https://www.youtube.com/oembed?format=json&url={quote(target, safe='')}"
+
+    if oembed:
+        try:
+            async with session.get(oembed, headers={"User-Agent": UA},
+                                   timeout=aiohttp.ClientTimeout(total=15)) as r:
+                if r.status == 200:
+                    data = await r.json(content_type=None)
+                    item["title"] = data.get("title") or item.get("title", "")
+                    item["author"] = data.get("author_name", "")
+                    item["thumb_src"] = data.get("thumbnail_url", "")
+        except Exception as e:  # noqa: BLE001
+            log.warning("oEmbed fehlgeschlagen %s: %s", target, e)
+
+    if page:
+        item["title"] = item.get("title") or meta_tag(page, "og:title") or meta_tag(page, "twitter:title")
+        item["description"] = meta_tag(page, "og:description")[:400]
+        item["thumb_src"] = item.get("thumb_src") or meta_tag(page, "og:image")
+        if not item["title"]:
+            m = re.search(r"<title[^>]*>(.*?)</title>", page, re.I | re.S)
+            if m:
+                item["title"] = html.unescape(m.group(1)).strip()[:200]
+
+    # Vorschaubild lokal speichern (TikTok-Bild-URLs laufen nach ein paar Stunden ab)
+    if item.get("thumb_src"):
+        try:
+            async with session.get(item["thumb_src"], headers={"User-Agent": UA},
+                                   timeout=aiohttp.ClientTimeout(total=20)) as r:
+                if r.status == 200:
+                    (THUMB_DIR / f"{item['id']}.img").write_bytes(await r.read())
+                    item["thumb"] = True
+        except Exception as e:  # noqa: BLE001
+            log.warning("Vorschaubild fehlgeschlagen: %s", e)
+
+    if item.get("title", "").startswith("TikTok - Make Your Day"):
+        item["title"] = ""
+    item["status"] = "ok" if item.get("title") or item.get("thumb") else "unbekannt"
+    store.save()
+
+
+class App:
+    def __init__(self) -> None:
+        self.store = Store()
+        self.session: aiohttp.ClientSession | None = None
+        self.devices: dict[str, str] = {}
+        self.options = load_options()
+
+    # ---------- Eintrag anlegen ----------
+    async def add(self, raw: dict, source: str) -> dict | None:
+        text = raw.get("text") or ""
+        url = raw.get("url") or ""
+        if not url:
+            m = URL_RE.search(text) or URL_RE.search(raw.get("entered") or "")
+            url = m.group(0) if m else ""
+        url = url.rstrip(".,;)")
+        if not url:
+            log.info("Teilen ohne Link ignoriert: %s", raw)
+            return None
+
+        existing = self.store.find_url(url)
+        if existing:
+            existing["shared_count"] = existing.get("shared_count", 1) + 1
+            existing["time"] = time.time()
+            self.store.save()
+            return existing
+
+        device = (
+            raw.get("sourceDeviceName")
+            or self.devices.get(raw.get("device_id", ""))
+            or raw.get("device_id", "")
+            or source
+        )
+        item = {
+            "id": uuid.uuid4().hex[:12],
+            "url": url,
+            "platform": platform_of(url),
+            "shared_text": (raw.get("entered") or text).strip()[:500],
+            "subject": raw.get("subject", ""),
+            "caller": (raw.get("caller") or "").replace("android-app://", ""),
+            "device": device,
+            "time": time.time(),
+            "status": "lädt",
+            "done": False,
+            "note": "",
+            "title": "",
+        }
+        self.store.items.insert(0, item)
+        self.store.save()
+        log.info("Neu: %s (%s)", url, device)
+        asyncio.create_task(self._enrich_and_notify(item))
+        return item
+
+    async def _enrich_and_notify(self, item: dict) -> None:
+        await enrich(self.session, self.store, item)
+        service = (self.options.get("notify_service") or "").strip()
+        if service and SUPERVISOR_TOKEN:
+            domain, _, name = service.partition(".")
+            if not name:
+                domain, name = "notify", domain
+            try:
+                await self.session.post(
+                    f"{HA_API}/services/{domain}/{name}",
+                    headers={"Authorization": f"Bearer {SUPERVISOR_TOKEN}"},
+                    json={"title": "FindThat gespeichert", "message": item.get("title") or item["url"]},
+                )
+            except Exception as e:  # noqa: BLE001
+                log.warning("Benachrichtigung fehlgeschlagen: %s", e)
+
+    # ---------- Home Assistant Events ----------
+    async def ha_listener(self) -> None:
+        if not SUPERVISOR_TOKEN:
+            log.warning("Kein SUPERVISOR_TOKEN – Home-Assistant-Events deaktiviert")
+            return
+        while True:
+            try:
+                async with self.session.ws_connect(HA_WS, heartbeat=30) as ws:
+                    await ws.receive_json()  # auth_required
+                    await ws.send_json({"type": "auth", "access_token": SUPERVISOR_TOKEN})
+                    auth = await ws.receive_json()
+                    if auth.get("type") != "auth_ok":
+                        raise RuntimeError(f"Anmeldung fehlgeschlagen: {auth}")
+                    await ws.send_json({"id": 1, "type": "config/device_registry/list"})
+                    await ws.send_json({"id": 2, "type": "subscribe_events", "event_type": "mobile_app.share"})
+                    log.info("Mit Home Assistant verbunden, warte auf geteilte Links")
+                    async for msg in ws:
+                        if msg.type != aiohttp.WSMsgType.TEXT:
+                            continue
+                        data = msg.json()
+                        if data.get("id") == 1 and data.get("type") == "result":
+                            for d in data.get("result") or []:
+                                self.devices[d["id"]] = d.get("name_by_user") or d.get("name") or d["id"]
+                        elif data.get("type") == "event":
+                            await self.add(data["event"].get("data", {}), "Home Assistant")
+            except Exception as e:  # noqa: BLE001
+                log.warning("Verbindung zu Home Assistant verloren: %s – neuer Versuch in 10 s", e)
+            await asyncio.sleep(10)
+
+    # ---------- HTTP ----------
+    async def index(self, _: web.Request) -> web.Response:
+        return web.FileResponse(STATIC_DIR / "index.html")
+
+    async def list_items(self, _: web.Request) -> web.Response:
+        return web.json_response(self.store.items)
+
+    async def post_item(self, request: web.Request) -> web.Response:
+        body = await request.json()
+        item = await self.add({"text": body.get("url", "")}, "Manuell")
+        if not item:
+            return web.json_response({"error": "Kein Link gefunden"}, status=400)
+        return web.json_response(item)
+
+    async def patch_item(self, request: web.Request) -> web.Response:
+        item = self.store.get(request.match_info["id"])
+        if not item:
+            raise web.HTTPNotFound()
+        body = await request.json()
+        for key in ("done", "note"):
+            if key in body:
+                item[key] = body[key]
+        self.store.save()
+        return web.json_response(item)
+
+    async def delete_item(self, request: web.Request) -> web.Response:
+        item = self.store.get(request.match_info["id"])
+        if not item:
+            raise web.HTTPNotFound()
+        self.store.items.remove(item)
+        (THUMB_DIR / f"{item['id']}.img").unlink(missing_ok=True)
+        self.store.save()
+        return web.json_response({"ok": True})
+
+    async def refresh_item(self, request: web.Request) -> web.Response:
+        item = self.store.get(request.match_info["id"])
+        if not item:
+            raise web.HTTPNotFound()
+        item["status"] = "lädt"
+        asyncio.create_task(enrich(self.session, self.store, item))
+        return web.json_response(item)
+
+    async def thumb(self, request: web.Request) -> web.StreamResponse:
+        item_id = request.match_info["id"]
+        path = THUMB_DIR / f"{item_id}.img"
+        if not re.fullmatch(r"[0-9a-f]{12}", item_id) or not path.exists():
+            raise web.HTTPNotFound()
+        return web.FileResponse(path, headers={"Cache-Control": "max-age=86400", "Content-Type": "image/jpeg"})
+
+    async def start(self, app: web.Application) -> None:
+        self.session = aiohttp.ClientSession()
+        app["listener"] = asyncio.create_task(self.ha_listener())
+
+    async def stop(self, app: web.Application) -> None:
+        app["listener"].cancel()
+        await self.session.close()
+
+    def build(self) -> web.Application:
+        app = web.Application()
+        app.on_startup.append(self.start)
+        app.on_cleanup.append(self.stop)
+        app.router.add_get("/", self.index)
+        app.router.add_get("/api/items", self.list_items)
+        app.router.add_post("/api/items", self.post_item)
+        app.router.add_patch("/api/items/{id}", self.patch_item)
+        app.router.add_delete("/api/items/{id}", self.delete_item)
+        app.router.add_post("/api/items/{id}/refresh", self.refresh_item)
+        app.router.add_get("/api/thumb/{id}", self.thumb)
+        return app
+
+
+if __name__ == "__main__":
+    web.run_app(App().build(), host="0.0.0.0", port=PORT, access_log=None)

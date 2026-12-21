@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FindThat</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #fff; --text: #1c1f24; --muted: #6b7280; --line: #e5e7eb;
+    --accent: #03a9f4; --done: #10b981; --danger: #ef4444;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111318; --card: #1c1f26; --text: #e8eaed; --muted: #9aa0a6; --line: #2c313a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 16px 20px 10px; border-bottom: 1px solid var(--line); }
+  h1 { margin: 0 0 10px; font-size: 22px; }
+  h1 span { color: var(--muted); font-weight: 400; font-size: 15px; margin-left: 6px; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; }
+  input, select, button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+  input[type=search] { flex: 1; min-width: 160px; }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .chip { padding: 4px 12px; border-radius: 999px; font-size: 13px; }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  main { padding: 16px 20px 40px; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+  .card.done { opacity: .55; }
+  .thumb { display: block; aspect-ratio: 9 / 12; background: var(--line) center / cover no-repeat; position: relative; }
+  .thumb.none { display: flex; align-items: center; justify-content: center; font-size: 40px; color: var(--muted); text-decoration: none; }
+  .badge { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,.65); color: #fff; font-size: 12px; padding: 3px 8px; border-radius: 999px; }
+  .body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .title { font-weight: 600; font-size: 14px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+  .meta { color: var(--muted); font-size: 12px; }
+  .note { width: 100%; font-size: 13px; padding: 6px 8px; }
+  .actions { display: flex; gap: 6px; margin-top: auto; }
+  .actions button { flex: 1; padding: 6px; font-size: 13px; }
+  .actions .del { flex: 0; color: var(--danger); }
+  .empty { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 60px 20px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<header>
+  <h1>FindThat <span id="count"></span></h1>
+  <div class="bar">
+    <input type="search" id="q" placeholder="Suchen …">
+    <select id="show">
+      <option value="open">Offen</option>
+      <option value="all">Alle</option>
+      <option value="done">Erledigt</option>
+    </select>
+  </div>
+  <form class="bar" id="addForm" style="margin-top:8px">
+    <input type="search" id="newUrl" placeholder="Link einfügen …" style="flex:1">
+    <button class="primary" type="submit">Speichern</button>
+  </form>
+  <div class="chips" id="chips"></div>
+</header>
+<main id="list"></main>
+
+<script>
+const ICONS = { tiktok: "🎵", instagram: "📸", youtube: "▶️", reddit: "👽", x: "✖️", facebook: "📘", pinterest: "📌", web: "🔗" };
+const NAMES = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube", reddit: "Reddit", x: "X", facebook: "Facebook", pinterest: "Pinterest", web: "Web" };
+let items = [], platform = "alle";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const when = (t) => new Date(t * 1000).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
+  return r.json();
+}
+
+async function load() {
+  try { items = await api("api/items"); render(); } catch (e) { console.error(e); }
+}
+
+function render() {
+  const q = $("q").value.toLowerCase().trim();
+  const show = $("show").value;
+  const platforms = [...new Set(items.map((i) => i.platform))];
+  $("chips").innerHTML = ["alle", ...platforms].map((p) =>
+    `<button class="chip ${p === platform ? "on" : ""}" data-p="${p}">${p === "alle" ? "Alle" : ICONS[p] + " " + NAMES[p]}</button>`).join("");
+
+  const list = items.filter((i) =>
+    (platform === "alle" || i.platform === platform) &&
+    (show === "all" || (show === "done") === !!i.done) &&
+    (!q || [i.title, i.author, i.url, i.note, i.shared_text, i.description].join(" ").toLowerCase().includes(q)));
+
+  $("count").textContent = `${items.filter((i) => !i.done).length} offen`;
+  if (!list.length) {
+    $("list").innerHTML = `<div class="empty">${items.length ? "Nichts gefunden." :
+      "Noch nichts gespeichert.<br>Teile ein TikTok oder einen Link an die <b>Home Assistant</b> App – er taucht dann hier auf."}</div>`;
+    return;
+  }
+  $("list").innerHTML = list.map((i) => {
+    const link = esc(i.final_url || i.url);
+    const thumb = i.thumb
+      ? `<a class="thumb" href="${link}" target="_blank" rel="noopener" style="background-image:url('api/thumb/${i.id}')"><span class="badge">${ICONS[i.platform]} ${NAMES[i.platform]}</span></a>`
+      : `<a class="thumb none" href="${link}" target="_blank" rel="noopener">${ICONS[i.platform]}</a>`;
+    return `<div class="card ${i.done ? "done" : ""}">
+      ${thumb}
+      <div class="body">
+        <div class="title">${esc(i.title || i.shared_text || i.url)}</div>
+        <div class="meta">${i.author ? "@" + esc(i.author) + " · " : ""}${when(i.time)}${i.device ? " · " + esc(i.device) : ""}${i.status === "lädt" ? " · lädt …" : ""}</div>
+        <input class="note" data-id="${i.id}" placeholder="Notiz …" value="${esc(i.note)}">
+        <div class="actions">
+          <button data-act="done" data-id="${i.id}">${i.done ? "↩︎ Offen" : "✓ Erledigt"}</button>
+          <button data-act="refresh" data-id="${i.id}" title="Neu laden">⟳</button>
+          <button class="del" data-act="del" data-id="${i.id}" title="Löschen">🗑</button>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+$("chips").addEventListener("click", (e) => { const p = e.target.dataset.p; if (p) { platform = p; render(); } });
+$("q").addEventListener("input", render);
+$("show").addEventListener("change", render);
+
+$("list").addEventListener("click", async (e) => {
+  const { act, id } = e.target.dataset;
+  if (!act) return;
+  const item = items.find((i) => i.id === id);
+  if (act === "done") await api(`api/items/${id}`, { method: "PATCH", body: JSON.stringify({ done: !item.done }) });
+  if (act === "refresh") await api(`api/items/${id}/refresh`, { method: "POST" });
+  if (act === "del" && confirm("Wirklich löschen?")) await api(`api/items/${id}`, { method: "DELETE" });
+  load();
+});
+
+$("list").addEventListener("change", async (e) => {
+  if (!e.target.classList.contains("note")) return;
+  await api(`api/items/${e.target.dataset.id}`, { method: "PATCH", body: JSON.stringify({ note: e.target.value }) });
+  load();
+});
+
+$("addForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const url = $("newUrl").value.trim();
+  if (!url) return;
+  try { await api("api/items", { method: "POST", body: JSON.stringify({ url }) }); $("newUrl").value = ""; load(); }
+  catch (err) { alert(err.message); }
+});
+
+// Neue Links erscheinen automatisch; beim Tippen nicht neu zeichnen
+setInterval(() => { if (!document.activeElement?.matches("input")) load(); }, 4000);
+load();
+</script>
+</body>
+</html>
