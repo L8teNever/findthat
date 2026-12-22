@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.1
+- TMDB-Treffer werden nur noch genommen, wenn der Titel wirklich zur Erkennung passt (auch über Alternativtitel). Vorher landete z. B. „Goodbye Lara“ bei der Krimiserie „Täter unbekannt“.
+- „Anime“ nur noch, wenn TMDB den Titel auch als Animation führt.
+- Claude achtet stärker auf Hashtags (#goodbyelara = „Goodbye Lara“) und auf Titel, die in mehreren Kommentaren stehen, auch wenn er sie nicht kennt.
+- Einmalig beim Start: bestehende Treffer mit unpassendem Titel werden neu gesucht.
+
 ## 0.12.0
 - Das Fenster „Wird erkannt“ nach dem Teilen erscheint nur noch auf dem Handy, das geteilt hat, nicht mehr auf anderen Geräten mit offenem FindThat.
 - Mehrere Links hintereinander geteilt: Alle kommen in eine Warteschlange und werden nacheinander erkannt. Wartende Einträge zeigen, wie viele noch davor sind.

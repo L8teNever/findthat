@@ -6,6 +6,7 @@ import logging
 import os
 import re
 import shutil
+import difflib
 import time
 from pathlib import Path
 
@@ -34,6 +35,11 @@ Aufgabe: Finde heraus, aus welchem Film, welcher Serie oder welchem Anime der Cl
   der in den Bildern am meisten vorkommt.
 - Schau dir ALLE Standbilder mit dem Read-Tool an und prüfe, ob sie zum Kandidaten passen
   (Schauspieler, Szene, Bildstil, Untertitel, Logos, Abspann).
+- Hashtags in der Beschreibung nennen oft den Titel, zusammengeschrieben: #goodbyelara = "Goodbye Lara",
+  #fyp, #viral, #edit, #movie usw. zählen nicht. Trenne solche Hashtags in Wörter.
+- Nennen mehrere Kommentare oder ein Hashtag denselben Titel, ist DAS die Antwort – auch wenn du den Titel
+  nicht kennst (Kurzserien, Drama-Apps, neue Serien). Ersetze ihn nie durch einen anderen, bekannteren Titel.
+- "is_anime" nur, wenn es wirklich japanische Animation ist (Zeichentrickbild), nicht bei Realfilm.
 - Ist der Clip gar kein Ausschnitt aus Film, Serie oder Anime (Gaming, Vlog, Meme ohne Bezug), sag das.
 
 Beschreibung: {title}
@@ -147,6 +153,33 @@ def _tmdb_req(key: str) -> tuple[dict, dict]:
     return {}, {"api_key": key}
 
 
+def _norm_title(t: str) -> str:
+    t = re.sub(r"\(\d{4}\)", " ", (t or "").lower())
+    t = t.replace("&", " and ").replace("ß", "ss")
+    return re.sub(r"[^a-z0-9äöü]+", " ", t).strip()
+
+
+def title_matches(query: str, result: dict) -> bool:
+    """Passt der TMDB-Treffer vom Titel her zur Suche? Verhindert Zufallstreffer wie „Täter unbekannt“."""
+    q = _norm_title(query)
+    if not q:
+        return False
+    for name in (result.get("title"), result.get("name"), result.get("original_title"), result.get("original_name")):
+        # Haupttitel vor „:“ zählt auch („Demon Slayer“ = „Demon Slayer: Kimetsu no Yaiba“)
+        main = _norm_title(re.split(r"\s*[:–]\s*|\s+-\s+", name or "")[0])
+        if main and main == q:
+            return True
+        n = _norm_title(name or "")
+        if not n:
+            continue
+        if q == n or difflib.SequenceMatcher(None, q, n).ratio() >= 0.75:
+            return True
+        short, long_ = sorted((q.replace(" ", ""), n.replace(" ", "")), key=len)
+        if len(short) >= 4 and short in long_ and len(short) / len(long_) >= 0.5:
+            return True
+    return False
+
+
 async def tmdb_lookup(session: aiohttp.ClientSession, guess: dict, key: str, region: str) -> dict | None:
     headers, auth = _tmdb_req(key)
 
@@ -179,11 +212,20 @@ async def tmdb_lookup(session: aiohttp.ClientSession, guess: dict, key: str, reg
         else:
             results = [r for r in (await get("/search/multi", query=query, language="de-DE")).get("results") or []
                        if r.get("media_type") in ("movie", "tv")]
-        if results:
-            hit = results[0]
-            if anime:  # japanische Animation bevorzugen, nicht gleichnamige Realverfilmungen
-                hit = next((r for r in results if r.get("original_language") == "ja"
-                            and 16 in (r.get("genre_ids") or [])), hit)
+        # Nur Treffer nehmen, deren Titel wirklich zur Suche passt – sonst lieber „nicht gefunden“
+        matching = [r for r in results if title_matches(query, r)]
+        if not matching:  # TMDB findet auch über Alternativtitel (z. B. „Money Heist“) – die prüfen
+            for r in results[:3]:
+                alt = await get(f"/{r['media_type']}/{r['id']}/alternative_titles")
+                names = [a.get("title") for a in (alt.get("titles") or alt.get("results") or [])]
+                if any(title_matches(query, {"title": n}) for n in names if n):
+                    matching = [r]
+                    break
+        if anime:  # japanische Animation bevorzugen, nicht gleichnamige Realverfilmungen
+            jp = [r for r in results if r.get("original_language") == "ja" and 16 in (r.get("genre_ids") or [])]
+            matching = [r for r in matching if r in jp] or matching or jp[:1]
+        if matching:
+            hit = matching[0]
             break
     if not hit:
         return None
@@ -206,8 +248,9 @@ async def tmdb_lookup(session: aiohttp.ClientSession, guess: dict, key: str, reg
         "overview": (d.get("overview") or "").strip(),
         "poster": TMDB_IMG + "w342" + d["poster_path"] if d.get("poster_path") else "",
         "rating": round(d.get("vote_average") or 0, 1),
-        "anime": anime or (d.get("original_language") == "ja"
-                           and any(g.get("id") == 16 for g in d.get("genres") or [])),
+        # Anime nur, wenn TMDB es auch als Animation führt (Claudes Vermutung allein reicht nicht)
+        "anime": any(g.get("id") == 16 for g in d.get("genres") or [])
+                 and (anime or d.get("original_language") == "ja"),
         "genres": [g["name"] for g in d.get("genres") or []][:3],
         "seasons": d.get("number_of_seasons"),
         "runtime": d.get("runtime"),

@@ -875,7 +875,37 @@ class App:
                 await enrich(self.session, self.store, item)  # holt die Kommentare gleich mit
             elif item.get("comments_status") != "ok":
                 await fetch_comments(self.session, self.store, item)
+        await self.recheck_matches()
         await self.backfill_analysis()
+
+    async def recheck_matches(self) -> None:
+        """Einmalig (0.12.1): TMDB-Treffer, deren Titel nicht zu Claudes Vermutung passt, neu suchen."""
+        flag = DATA_DIR / ".recheck-0.12.1"
+        key = (self.options.get("tmdb_api_key") or "").strip()
+        if flag.exists() or not key:
+            return
+        region = self.options.get("tmdb_region") or "DE"
+        for item in list(self.store.items):
+            g, m = item.get("analysis") or {}, item.get("media")
+            if not m or not g.get("title") or item.get("analysis_status") != "ok":
+                continue
+            names = [g.get("title"), g.get("original_title"), *(g.get("alt_titles") or [])]
+            if any(isinstance(n, str) and analyze.title_matches(n, m) for n in names):
+                continue
+            try:
+                new = await analyze.tmdb_lookup(self.session, g, key, region)
+            except Exception as e:  # noqa: BLE001
+                log.warning("Nachprüfung fehlgeschlagen: %s", e)
+                return
+            log.info("Nachprüfung: %s war „%s“, jetzt „%s“", g.get("title"), m.get("title"),
+                     (new or {}).get("title", "nicht gefunden"))
+            item["media"] = new
+            if new:
+                await analyze.refresh_offers(self.session, item, region)
+            else:
+                item["analysis_status"] = "nicht_gefunden"
+            self.store.save()
+        flag.write_text("ok")
 
     async def backfill_analysis(self) -> None:
         """Erkennt Filme für ältere Videos – auch sobald Claude später angemeldet wird."""
