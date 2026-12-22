@@ -298,6 +298,7 @@ class App:
         self.notify_services: set[str] = set()
         self.device_service: dict[str, str] = {}
         self.panel_path = ADDON_SLUG
+        self.tasks: set[asyncio.Task] = set()
         self.analysis_lock = asyncio.Lock()
         self.analysis_active: set[str] = set()
         self.ttyd: asyncio.subprocess.Process | None = None
@@ -349,10 +350,25 @@ class App:
         self.store.items.insert(0, item)
         self.store.save()
         log.info("Neu: %s (%s)", url, device)
-        if self.options.get("open_app", True) and raw.get("device_id"):
-            asyncio.create_task(self.open_app(raw["device_id"]))
-        asyncio.create_task(self._enrich_and_notify(item))
+        opts = self.options
+        if opts.get("open_app", True) and raw.get("device_id"):
+            self.spawn(self.open_app(raw["device_id"]))
+        else:
+            log.info("App öffnen übersprungen (open_app=%s, device_id=%s)", opts.get("open_app"), raw.get("device_id"))
+        self.spawn(self._enrich_and_notify(item))
         return item
+
+    def spawn(self, coro) -> asyncio.Task:
+        """Task starten, Referenz halten und Fehler ins Log schreiben."""
+        task = asyncio.create_task(coro)
+        self.tasks.add(task)
+
+        def done(t: asyncio.Task) -> None:
+            self.tasks.discard(t)
+            if not t.cancelled() and t.exception():
+                log.error("Fehler im Hintergrund: %r", t.exception())
+        task.add_done_callback(done)
+        return task
 
     def _auth(self) -> dict:
         return {"Authorization": f"Bearer {SUPERVISOR_TOKEN}"}
@@ -360,9 +376,11 @@ class App:
     async def open_app(self, device_id: str) -> None:
         """Öffnet die Home-Assistant-App (Android) auf dem teilenden Handy direkt auf der FindThat-Seite."""
         service = self.device_service.get(device_id, "")
+        log.info("Öffne App auf Gerät %s (Dienst %s)", device_id, service or "?")
         if service not in self.notify_services:
             try:
-                async with self.session.get(f"{HA_API}/services", headers=self._auth()) as r:
+                async with self.session.get(f"{HA_API}/services", headers=self._auth(),
+                                            timeout=aiohttp.ClientTimeout(total=15)) as r:
                     for dom in await r.json():
                         if dom.get("domain") == "notify":
                             self.notify_services = set(dom.get("services", {}))
@@ -373,15 +391,16 @@ class App:
             return
         uri = f"homeassistant://navigate/{self.panel_path}?server=default"
         try:
-            await self.session.post(
+            async with self.session.post(
                 f"{HA_API}/services/notify/{service}",
                 headers=self._auth(),
+                timeout=aiohttp.ClientTimeout(total=20),
                 json={
                     "message": "command_activity",
                     "data": {"intent_action": "android.intent.action.VIEW", "intent_uri": uri},
                 },
-            )
-            log.info("App geöffnet auf %s", service)
+            ) as r:
+                log.info("App öffnen an %s gesendet (HTTP %s)", service, r.status)
         except Exception as e:  # noqa: BLE001
             log.warning("App öffnen fehlgeschlagen: %s", e)
 

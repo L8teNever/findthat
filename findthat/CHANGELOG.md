@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.3
+- App öffnen: Timeouts, Hintergrund-Tasks werden festgehalten, mehr Log-Ausgaben.
+
 ## 0.5.2
 - Fix: Optionen ließen sich nach dem Update nicht speichern (`cleanup_days` ist jetzt optional).
 - Geänderte Optionen gelten sofort, ohne Neustart.
