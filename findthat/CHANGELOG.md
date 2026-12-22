@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.6
+- Animes: Hat AniList den Anime gefunden, verwirren Hashtag-Titel (z. B. „Monster Strike“ bei „Mera×Death“) die Suche bei TMDB nicht mehr. Kennt TMDB den Anime noch nicht, wird der AniList-Eintrag genommen statt irgendeines anderen Animes.
+- Lange Titel wie „Reincarnation in the Game World Dankatsu“ findet AniList jetzt auch (Suche zusätzlich gekürzt, z. B. „Dankatsu“). „Dan-Katsu“ und „Dankatsu“ gelten als gleich.
+- Hat TMDB nur einen japanischen Namen, wird der lesbare Titel angezeigt.
+
 ## 0.14.5
 - Erkennung: Die TikTok-Beschreibung wird nicht mehr nach 300 Zeichen abgeschnitten. Steht der Name erst am Ende (z. B. "Name: …"), sieht Claude ihn jetzt vollständig.
 

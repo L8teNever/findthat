@@ -261,9 +261,14 @@ def _anilist_names(a: dict) -> list[str]:
 async def anilist_lookup(session: aiohttp.ClientSession, guess: dict) -> dict | None:
     """Sucht einen Anime bei AniList und liefert ihn mit allen Titel-Varianten."""
     alts = guess.get("alt_titles") if isinstance(guess.get("alt_titles"), list) else []
-    queries = [guess.get("original_title"), guess.get("title"), *alts]
-    for query in dict.fromkeys(q.strip() for q in queries if isinstance(q, str) and q.strip()):
-        async with session.post(ANILIST, json={"query": ANILIST_QUERY, "variables": {"q": query}},
+    queries = [q.strip() for q in (guess.get("original_title"), guess.get("title"), *alts) if isinstance(q, str) and q.strip()]
+    pairs = [(q, q) for q in queries]
+    for q in queries:  # „Reincarnation in the Game World Dankatsu“ findet AniList nicht, „Dankatsu“ schon
+        words = q.split()
+        if len(words) >= 3:
+            pairs += [(words[-1], q), (" ".join(words[:-1]), q)]
+    for search, query in dict.fromkeys(pairs):
+        async with session.post(ANILIST, json={"query": ANILIST_QUERY, "variables": {"q": search}},
                                 headers={"Accept": "application/json"},
                                 timeout=aiohttp.ClientTimeout(total=15)) as r:
             if r.status == 429:
@@ -321,7 +326,11 @@ def with_anilist(guess: dict, a: dict) -> dict:
     """Claudes Vermutung um die AniList-Titel ergänzen, damit TMDB den Anime sicher findet."""
     g = dict(guess)
     t = a.get("title") or {}
-    alts = [x for x in (g.get("alt_titles") or []) if isinstance(x, str)]
+    names = [n for n in (t.get("english"), t.get("romaji"), t.get("native"), *(a.get("synonyms") or [])) if n]
+    # Hashtag-Titel wie „Monster Strike (Anime)“ führen TMDB sonst zu einem ganz anderen Anime
+    alts = [x for x in (g.get("alt_titles") or []) if isinstance(x, str)
+            and any(title_matches(x, {"title": n}) for n in names)]
+    g["anilist_confirmed"] = True
     for n in (t.get("english"), t.get("romaji"), *(a.get("synonyms") or [])[:4]):
         if n and n not in alts and n != g.get("title"):
             alts.append(n)
@@ -443,7 +452,7 @@ def title_matches(query: str, result: dict) -> bool:
     for name in (result.get("title"), result.get("name"), result.get("original_title"), result.get("original_name")):
         # Haupttitel vor „:“ zählt auch („Demon Slayer“ = „Demon Slayer: Kimetsu no Yaiba“)
         main = _norm_title(re.split(r"\s*[:–]\s*|\s+-\s+", name or "")[0])
-        if main and main == q:
+        if main and (main == q or main.replace(" ", "") == q.replace(" ", "")):  # „Dan-Katsu“ = „Dankatsu“
             return True
         n = _norm_title(name or "")
         if not n:
@@ -499,13 +508,21 @@ async def tmdb_lookup(session: aiohttp.ClientSession, guess: dict, key: str, reg
                     break
         if anime:  # japanische Animation bevorzugen, nicht gleichnamige Realverfilmungen
             jp = [r for r in results if r.get("original_language") == "ja" and 16 in (r.get("genre_ids") or [])]
-            matching = [r for r in matching if r in jp] or matching or jp[:1]
+            matching = [r for r in matching if r in jp] or matching or ([] if guess.get("anilist_confirmed") else jp[:1])
         if matching:
             hit = matching[0]
             break
     if not hit:
         return None
     return await tmdb_details(session, hit["media_type"], hit["id"], key, region, anime=anime, guess=guess)
+
+
+def _readable_title(tmdb_title: str | None, fallback: str | None) -> str:
+    """Hat TMDB keinen deutschen/englischen Namen, kommt sonst „ゲーム世界転生…“ – dann lieber Claudes Titel."""
+    t = tmdb_title or ""
+    if fallback and t and sum(ch.isascii() or ch in "äöüÄÖÜß" for ch in t) < len(t) / 2:
+        return fallback
+    return t or fallback or ""
 
 
 async def tmdb_details(session: aiohttp.ClientSession, kind: str, tmdb_id, key: str, region: str = "DE",
@@ -532,7 +549,7 @@ async def tmdb_details(session: aiohttp.ClientSession, kind: str, tmdb_id, key: 
     return {
         "tmdb_id": d["id"],
         "type": kind,
-        "title": d.get("title") or d.get("name") or guess.get("title"),
+        "title": _readable_title(d.get("title") or d.get("name"), guess.get("title")),
         "original_title": d.get("original_title") or d.get("original_name") or "",
         "year": int(date[:4]) if date[:4].isdigit() else guess.get("year"),
         "overview": (d.get("overview") or "").strip(),
