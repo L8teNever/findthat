@@ -65,7 +65,7 @@ Kommentare und Untertitel keinen klaren Titel nennen, sich widersprechen oder du
 die Bilder in einer zweiten Runde. "need_images": false nur, wenn der Titel eindeutig im Text steht.
 
 Antworte NUR mit diesem JSON, ohne weiteren Text:
-""" + JSON_SPEC.format(fm="null", ni="true/false")
+""" + JSON_SPEC.replace("{fm}", "null").replace("{ni}", "true/false")
 
 # Runde 2: Text + Collage aus den Standbildern
 PROMPT_IMAGES = """Du bekommst einen TikTok-Clip: Beschreibung, Untertitel, die beliebtesten Kommentare und eine
@@ -76,7 +76,7 @@ Aufgabe: Finde heraus, aus welchem Film, welcher Serie oder welchem Anime der Cl
   (Schauspieler, Szene, Bildstil, eingeblendeter Text, Logos, Abspann). Anime erkennst du am Zeichenstil.
 """ + HINTS + """{first}
 Antworte am Ende NUR mit diesem JSON, ohne weiteren Text:
-""" + JSON_SPEC.format(fm="true/false/null", ni="false")
+""" + JSON_SPEC.replace("{fm}", "true/false/null").replace("{ni}", "false")
 
 
 def claude_logged_in() -> bool:

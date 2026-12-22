@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.14.1
+- Fehler behoben: Seit 0.14.0 brach jede Erkennung sofort mit „Erkennung hat nicht geklappt“ ab, weil die Anfrage an Claude falsch zusammengebaut wurde.
+
 ## 0.14.0
 - Schnellere Erkennung: Claude bekommt zuerst nur Beschreibung, Kommentare und die Untertitel des TikToks (was im Clip gesprochen wird). Steht der Titel eindeutig drin, ist es nach wenigen Sekunden fertig.
 - Ist Claude unsicher, schaut es sich danach die Bilder an. Das Video lädt dafür schon von Anfang an nebenher, in 480p statt 720p.
