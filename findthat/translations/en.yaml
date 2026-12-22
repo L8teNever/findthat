@@ -1,0 +1,22 @@
+configuration:
+  streaming_services:
+    name: My streaming services
+    description: These providers are highlighted in green and shown first.
+  tmdb_api_key:
+    name: TMDB API key
+    description: For posters and where to watch. Free at themoviedb.org.
+  tmdb_region:
+    name: Region
+    description: Country code for streaming info, e.g. DE.
+  claude_model:
+    name: Claude model
+    description: Model used to recognize films (haiku is fast and cheap).
+  cleanup_days:
+    name: Clean up after days
+    description: Frames, comments and thumbnails are deleted after this many days. 0 = never.
+  open_app:
+    name: Open app after sharing
+    description: Opens FindThat on the phone after you shared something.
+  notify_service:
+    name: Notification service
+    description: Optional, sends a notification after sharing, e.g. notify.mobile_app_my_phone.

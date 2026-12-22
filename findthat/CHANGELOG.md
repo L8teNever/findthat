@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.0
+- Am PC öffnen sich Filter, Hinweise usw. als Fenster in der Mitte statt als Handy-Menü von unten.
+- Zahnrad und Einstellungsseite entfernt. „Meine Streamingdienste“ stellst du jetzt in Home Assistant unter Einstellungen → Apps → FindThat → Konfiguration ein (bisherige Auswahl wird übernommen).
+- Status (Claude, TMDB, Statistik) steht beim Start im Protokoll. Deutsche Beschriftungen für die Konfiguration.
+
 ## 0.10.0
 - Reiter Offen/Erledigt/Alle entfernt, es wird immer alles angezeigt.
 - Abhaken als erledigt und Notizen entfernt.

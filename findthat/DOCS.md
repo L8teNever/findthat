@@ -21,13 +21,16 @@ Eine Automation brauchst du nicht. Das Add-on hört selbst auf das Event `mobile
 | `tmdb_api_key` | Schlüssel von themoviedb.org (Einstellungen → API). API-Key (v3) oder Lese-Token (v4) gehen beide. Ohne ihn gibt es nur den Namen, kein Cover und keine Streaming-Infos. |
 | `tmdb_region` | Land für die Streaming-Anbieter, Standard `DE`. |
 | `claude_model` | Modell für die Erkennung, Standard `haiku`. |
+| `streaming_services` | Deine Streamingdienste. Diese Anbieter werden in FindThat grün markiert und stehen oben. |
 | `cleanup_days` | Nach so vielen Tagen werden Standbilder, Kommentare und Vorschaubild eines Eintrags gelöscht (Standard 30, `0` = nie). Titel und erkannter Film bleiben. Videos werden nie dauerhaft gespeichert. |
 
 ## Film-Erkennung mit Claude
 
-1. Oben rechts auf das Zahnrad (Einstellungen) tippen und bei Claude auf „Terminal“.
+1. Solange Claude nicht angemeldet ist, zeigt FindThat oben einen Hinweis mit „Terminal“. Darauf tippen.
 2. `claude` eingeben, „Claude account with subscription“ wählen.
 3. Den angezeigten Link öffnen, anmelden, den Code ins Terminal einfügen. Danach `/exit`.
+
+Ob Claude angemeldet ist, wie viel gespeichert ist und wie schnell erkannt wird, steht beim Start im Protokoll (Einstellungen → Apps → FindThat → Protokoll).
 
 Der Login liegt in `/data` und bleibt bei Neustarts und Updates erhalten. Die Erkennung läuft über dein Claude-Abo, nicht über API-Kosten.
 Nach jedem geteilten Video lädt FindThat das Video, zieht 6 Standbilder heraus und lässt Claude Kommentare und Bilder abgleichen.

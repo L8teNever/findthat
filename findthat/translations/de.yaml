@@ -1,0 +1,22 @@
+configuration:
+  streaming_services:
+    name: Meine Streamingdienste
+    description: Diese Anbieter werden in FindThat grün markiert und stehen oben.
+  tmdb_api_key:
+    name: TMDB-Schlüssel
+    description: Für Cover und „Wo läuft das?“. Kostenlos auf themoviedb.org.
+  tmdb_region:
+    name: Land
+    description: Ländercode für die Streaming-Infos, z. B. DE.
+  claude_model:
+    name: Claude-Modell
+    description: Modell für die Film-Erkennung (haiku ist schnell und günstig).
+  cleanup_days:
+    name: Aufräumen nach Tagen
+    description: Standbilder, Kommentare und Vorschaubilder werden nach so vielen Tagen gelöscht. 0 = nie.
+  open_app:
+    name: App nach dem Teilen öffnen
+    description: Öffnet FindThat auf dem Handy, nachdem du etwas geteilt hast.
+  notify_service:
+    name: Benachrichtigungsdienst
+    description: Optional, schickt nach dem Teilen eine Benachrichtigung, z. B. notify.mobile_app_mein_handy.

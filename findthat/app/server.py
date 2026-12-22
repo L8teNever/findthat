@@ -67,6 +67,20 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [findthat] %(message
 log = logging.getLogger("findthat")
 
 
+# Auswahl in den Add-on-Optionen (streaming_services), muss zur Liste in config.yaml passen
+SERVICE_NAMES = ["Netflix", "Amazon Prime Video", "Disney Plus", "WOW", "Sky Go", "Paramount Plus", "RTL+", "Joyn",
+                 "Joyn Plus", "Crunchyroll", "Apple TV", "MagentaTV", "YouTube Premium", "DAZN", "Discovery+", "MUBI",
+                 "ARD Mediathek", "ZDF", "Arte", "Pluto TV"]
+_JS_ALIAS = {"rtlplusmax": "rtlplus", "rtlpluspremium": "rtlplus", "appletvplus": "appletv",
+             "primevideo": "amazonprimevideo", "disney": "disneyplus", "sky": "skygo"}
+
+
+def service_key(name: str) -> str:
+    """Wie provKey() im Frontend."""
+    k = re.sub(r"[^a-z0-9]", "", name.lower().replace("+", "plus"))
+    return _JS_ALIAS.get(k, k)
+
+
 def load_options() -> dict:
     try:
         return json.loads(OPTIONS_FILE.read_text())
@@ -658,6 +672,7 @@ class App:
             "claude_login": analyze.claude_logged_in(),
             "tmdb": bool((self.options.get("tmdb_api_key") or "").strip()),
             "terminal": self.ttyd is not None and self.ttyd.returncode is None,
+            "services": self.options.get("streaming_services") or getattr(self, "services_override", []),
         })
 
     # ---------- Aufräumen ----------
@@ -772,10 +787,44 @@ class App:
         self.session = aiohttp.ClientSession()
         if SUPERVISOR_TOKEN:
             asyncio.create_task(self.ensure_sidebar())
+            asyncio.create_task(self.migrate_services())
+        self.log_status()
         asyncio.create_task(self.backfill_comments())
         app["ttyd"] = asyncio.create_task(self.start_ttyd())
         app["cleanup"] = asyncio.create_task(self.cleanup_loop())
         app["listener"] = asyncio.create_task(self.ha_listener())
+
+    def log_status(self) -> None:
+        """Kurzer Überblick im Add-on-Protokoll (Einstellungen → Apps → FindThat → Protokoll)."""
+        items = self.store.items
+        done = [i["analysis_timings"]["total"] for i in items if (i.get("analysis_timings") or {}).get("total")]
+        log.info("Claude: %s · TMDB: %s · Streamingdienste: %s",
+                 "angemeldet" if analyze.claude_logged_in() else "NICHT angemeldet (in FindThat auf „Terminal“ tippen)",
+                 "Schlüssel eingetragen" if (self.options.get("tmdb_api_key") or "").strip() else "kein Schlüssel",
+                 ", ".join(self.options.get("streaming_services") or []) or "keine gewählt")
+        log.info("%d gespeichert · %d Filme/Serien erkannt%s", len(items), sum(1 for i in items if i.get("media")),
+                 f" · im Schnitt {sum(done) / len(done):.0f} s pro Erkennung" if done else "")
+
+    async def migrate_services(self) -> None:
+        """Übernimmt die früher in der App gewählten Streamingdienste einmalig in die Add-on-Optionen."""
+        opts = load_options()
+        if opts.get("streaming_services") or not PREFS_FILE.exists():
+            return
+        keys = {k for p in self.load_prefs().values() for k in p.get("services") or []}
+        names = [n for n in SERVICE_NAMES if service_key(n) in keys]
+        if not names:
+            return
+        try:
+            async with self.session.post(f"{SUPERVISOR_API}/addons/self/options", headers=self._auth(),
+                                         json={"options": {**opts, "streaming_services": names}}) as r:
+                if r.status == 200:
+                    self.services_override = names  # options.json wird erst beim nächsten Start neu geschrieben
+                    PREFS_FILE.rename(PREFS_FILE.with_suffix(".json.bak"))
+                    log.info("Streamingdienste in die Optionen übernommen: %s", ", ".join(names))
+                else:
+                    log.warning("Streamingdienste übernehmen fehlgeschlagen: HTTP %s %s", r.status, await r.text())
+        except Exception as e:  # noqa: BLE001
+            log.warning("Streamingdienste übernehmen fehlgeschlagen: %s", e)
 
     async def backfill_comments(self) -> None:
         """Holt Kommentare für ältere TikToks nach, die noch keine haben."""
