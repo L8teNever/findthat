@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.14
+
+- Serien, die bei TMDB auf Deutsch nur unter dem Originalnamen stehen (z. B. „Between Steps“ = „연애박사“), werden jetzt gefunden: FindThat prüft neben Alternativtiteln auch die Übersetzungen.
+
 ## 0.14.13
 - Claude sagt jetzt auch, was ein Clip wirklich ist: KI-generiert, YouTube-Projekt oder Fan-Projekt (z. B. wenn Kommentare „AI“ oder einen Kanal nennen). Statt „Kein Film“ steht dann z. B. „YouTube-Projekt: Kanalname“ mit Link zur YouTube-Suche. KI-Fake-Trailer zu echten Filmen bekommen einen Warnhinweis über dem Treffer.
 

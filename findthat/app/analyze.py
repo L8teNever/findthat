@@ -625,10 +625,14 @@ async def tmdb_lookup(session: aiohttp.ClientSession, guess: dict, key: str, reg
                        if r.get("media_type") in ("movie", "tv")]
         # Nur Treffer nehmen, deren Titel wirklich zur Suche passt – sonst lieber „nicht gefunden“
         matching = [r for r in results if title_matches(query, r)]
-        if not matching:  # TMDB findet auch über Alternativtitel (z. B. „Money Heist“) – die prüfen
-            for r in results[:3]:
+        if not matching:  # TMDB findet auch über Alternativtitel („Money Heist“) und Übersetzungen
+            for r in results[:3]:  # („Between Steps“ heißt auf Deutsch nur „연애박사“) – die prüfen
                 alt = await get(f"/{r['media_type']}/{r['id']}/alternative_titles")
                 names = [a.get("title") for a in (alt.get("titles") or alt.get("results") or [])]
+                if not any(title_matches(query, {"title": n}) for n in names if n):
+                    tr = await get(f"/{r['media_type']}/{r['id']}/translations")
+                    names = [(t.get("data") or {}).get("title") or (t.get("data") or {}).get("name")
+                             for t in tr.get("translations") or []]
                 if any(title_matches(query, {"title": n}) for n in names if n):
                     matching = [r]
                     break
