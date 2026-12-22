@@ -879,21 +879,25 @@ class App:
         await self.backfill_analysis()
 
     async def recheck_matches(self) -> None:
-        """Einmalig (0.12.1): TMDB-Treffer, deren Titel nicht zu Claudes Vermutung passt, neu suchen."""
-        flag = DATA_DIR / ".recheck-0.12.1"
-        key = (self.options.get("tmdb_api_key") or "").strip()
-        if flag.exists() or not key:
+        """Einmalig (0.12.2): unpassende Treffer und nicht gefundene Anime neu suchen (mit AniList)."""
+        flag = DATA_DIR / ".recheck-0.12.2"
+        if flag.exists():
             return
         region = self.options.get("tmdb_region") or "DE"
         for item in list(self.store.items):
-            g, m = item.get("analysis") or {}, item.get("media")
-            if not m or not g.get("title") or item.get("analysis_status") != "ok":
+            g, m, st = item.get("analysis") or {}, item.get("media"), item.get("analysis_status")
+            if not g.get("title"):
                 continue
-            names = [g.get("title"), g.get("original_title"), *(g.get("alt_titles") or [])]
-            if any(isinstance(n, str) and analyze.title_matches(n, m) for n in names):
+            if st == "ok" and m:
+                if m.get("source") == "anilist":
+                    continue
+                names = [g.get("title"), g.get("original_title"), *(g.get("alt_titles") or [])]
+                if any(isinstance(n, str) and analyze.title_matches(n, m) for n in names):
+                    continue
+            elif not (st == "nicht_gefunden" and g.get("is_anime")):
                 continue
             try:
-                new = await analyze.tmdb_lookup(self.session, g, key, region)
+                new = await analyze.find_media(self.session, g, self.options)
             except Exception as e:  # noqa: BLE001
                 log.warning("Nachprüfung fehlgeschlagen: %s", e)
                 return
@@ -902,6 +906,7 @@ class App:
             item["media"] = new
             if new:
                 await analyze.refresh_offers(self.session, item, region)
+                item["analysis_status"] = "ok"
             else:
                 item["analysis_status"] = "nicht_gefunden"
             self.store.save()

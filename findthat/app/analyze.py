@@ -147,6 +147,107 @@ async def ask_claude(item: dict, frames_dir: Path, model: str) -> dict:
     return json.loads(m.group(0))
 
 
+# ---------- AniList: Anime-Datenbank (kostenlos, ohne Schlüssel) ----------
+ANILIST = "https://graphql.anilist.co"
+ANILIST_QUERY = """query ($q: String) { Page(perPage: 6) { media(search: $q, type: ANIME) {
+  id siteUrl format episodes seasonYear startDate { year } averageScore genres synonyms
+  title { romaji english native } coverImage { extraLarge large } description(asHtml: false) } } }"""
+
+
+def _anilist_names(a: dict) -> list[str]:
+    t = a.get("title") or {}
+    return [n for n in (t.get("english"), t.get("romaji"), t.get("native"), *(a.get("synonyms") or [])) if n]
+
+
+async def anilist_lookup(session: aiohttp.ClientSession, guess: dict) -> dict | None:
+    """Sucht einen Anime bei AniList und liefert ihn mit allen Titel-Varianten."""
+    alts = guess.get("alt_titles") if isinstance(guess.get("alt_titles"), list) else []
+    queries = [guess.get("original_title"), guess.get("title"), *alts]
+    for query in dict.fromkeys(q.strip() for q in queries if isinstance(q, str) and q.strip()):
+        async with session.post(ANILIST, json={"query": ANILIST_QUERY, "variables": {"q": query}},
+                                headers={"Accept": "application/json"},
+                                timeout=aiohttp.ClientTimeout(total=15)) as r:
+            if r.status == 429:
+                log.info("AniList: zu viele Anfragen, übersprungen")
+                return None
+            data = await r.json(content_type=None)
+        results = (((data.get("data") or {}).get("Page") or {}).get("media")) or []
+        best, best_score = None, 0
+        for a in results:
+            t = a.get("title") or {}
+            if any(title_matches(query, {"title": n}) for n in (t.get("english"), t.get("romaji"), t.get("native")) if n):
+                score = 3
+            elif len(query) >= 6 and any(title_matches(query, {"title": n}) for n in a.get("synonyms") or []):
+                score = 1  # Abkürzungen/Fan-Namen nur bei längeren Suchen, sonst Zufallstreffer
+            else:
+                continue
+            if a.get("format") in ("TV", "TV_SHORT", "MOVIE", "ONA", "OVA"):
+                score += 1  # keine Werbespots, Musikvideos, Specials
+            if guess.get("type") in ("movie", "tv") and (a.get("format") == "MOVIE") == (guess["type"] == "movie"):
+                score += 1
+            if score > best_score:
+                best, best_score = a, score
+        if best:
+            return best
+    return None
+
+
+def anilist_media(a: dict) -> dict:
+    """Film-Eintrag nur aus AniList-Daten (wenn TMDB den Anime nicht kennt)."""
+    t = a.get("title") or {}
+    desc = re.sub(r"<[^>]+>|\(Source:[^)]*\)", "", a.get("description") or "").strip()
+    year = (a.get("startDate") or {}).get("year") or a.get("seasonYear")
+    cover = a.get("coverImage") or {}
+    return {
+        "tmdb_id": None, "anilist_id": a.get("id"), "source": "anilist",
+        "type": "movie" if a.get("format") == "MOVIE" else "tv",
+        "title": t.get("english") or t.get("romaji") or "",
+        "original_title": t.get("romaji") or "",
+        "year": year, "overview": desc[:1200],
+        "poster": cover.get("extraLarge") or cover.get("large") or "",
+        "rating": round((a.get("averageScore") or 0) / 10, 1),
+        "anime": True, "genres": (a.get("genres") or [])[:3],
+        "seasons": None, "runtime": None,
+        "flatrate": [], "free": [], "rent": [], "buy": [],
+        "watch_link": a.get("siteUrl") or "",
+    }
+
+
+def with_anilist(guess: dict, a: dict) -> dict:
+    """Claudes Vermutung um die AniList-Titel ergänzen, damit TMDB den Anime sicher findet."""
+    g = dict(guess)
+    t = a.get("title") or {}
+    alts = [x for x in (g.get("alt_titles") or []) if isinstance(x, str)]
+    for n in (t.get("english"), t.get("romaji"), *(a.get("synonyms") or [])[:4]):
+        if n and n not in alts and n != g.get("title"):
+            alts.append(n)
+    g["alt_titles"] = alts
+    g["original_title"] = g.get("original_title") or t.get("romaji") or ""
+    g["is_anime"] = True
+    if a.get("format") == "MOVIE":
+        g["type"] = "movie"
+    elif a.get("format") in ("TV", "TV_SHORT", "ONA", "OVA"):
+        g["type"] = "tv"
+    return g
+
+
+async def find_media(session: aiohttp.ClientSession, guess: dict, options: dict) -> dict | None:
+    """Anime erst bei AniList (alle Titel-Varianten), dann TMDB; kennt TMDB ihn nicht, zählt AniList."""
+    al = None
+    if guess.get("is_anime"):
+        try:
+            al = await anilist_lookup(session, guess)
+        except Exception as e:  # noqa: BLE001
+            log.warning("AniList nicht erreichbar: %s", e)
+        if al:
+            guess = with_anilist(guess, al)
+    key = (options.get("tmdb_api_key") or "").strip()
+    media = await tmdb_lookup(session, guess, key, options.get("tmdb_region") or "DE") if key else None
+    if not media and al:
+        media = anilist_media(al)
+    return media
+
+
 def _tmdb_req(key: str) -> tuple[dict, dict]:
     if key.startswith("eyJ"):  # v4-Lesetoken
         return {"Authorization": f"Bearer {key}"}, {}
@@ -305,8 +406,12 @@ async def jw_offers(session: aiohttp.ClientSession, media: dict, region: str = "
                                 timeout=aiohttp.ClientTimeout(total=20)) as r:
             data = await r.json(content_type=None)
         nodes = [e["node"] for e in ((data.get("data") or {}).get("popularTitles") or {}).get("edges") or []]
-        node = next((n for n in nodes if n.get("objectType") == want
-                     and str(((n.get("content") or {}).get("externalIds") or {}).get("tmdbId")) == tmdb_id), None)
+        if tmdb_id:
+            node = next((n for n in nodes if n.get("objectType") == want
+                         and str(((n.get("content") or {}).get("externalIds") or {}).get("tmdbId")) == tmdb_id), None)
+        else:  # nur von AniList bekannt: über den Titel zuordnen
+            node = next((n for n in nodes if n.get("objectType") == want
+                         and title_matches(query, {"title": (n.get("content") or {}).get("title")})), None)
         if not node:
             continue
         out: dict[str, list] = {"flatrate": [], "free": [], "rent": [], "buy": []}
@@ -387,13 +492,12 @@ async def analyze(session: aiohttp.ClientSession, item: dict, options: dict, sav
             step("kein_film")
             return
         key = (options.get("tmdb_api_key") or "").strip()
-        if not key:
-            item["media"] = None
+        step("läuft", "Suche bei AniList und TMDB …" if guess.get("is_anime") else "Suche bei TMDB …")
+        item["media"] = await find_media(session, guess, options)
+        lap("datenbank")
+        if not item["media"] and not key:
             step("ok", "Ohne TMDB-Schlüssel kein Cover und keine Streaming-Infos")
             return
-        step("läuft", "Suche bei TMDB …")
-        item["media"] = await tmdb_lookup(session, guess, key, options.get("tmdb_region") or "DE")
-        lap("tmdb")
         if item["media"]:
             step("läuft", "Suche, wo es läuft …")
             await refresh_offers(session, item, options.get("tmdb_region") or "DE")

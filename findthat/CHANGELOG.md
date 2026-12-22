@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.2
+- Anime werden zusätzlich bei AniList gesucht (kostenlos, ohne Schlüssel). AniList kennt alle Namen (Romaji, englisch, Abkürzungen), damit findet auch TMDB den richtigen Eintrag. Kennt TMDB den Anime nicht, kommen Cover und Infos von AniList, Streaming-Anbieter dann über JustWatch.
+- Überschrift „In deinen Abos“ entfernt, der grüne Rahmen reicht.
+- Einmalig beim Start: unpassende Treffer und nicht gefundene Anime werden neu gesucht.
+
 ## 0.12.1
 - TMDB-Treffer werden nur noch genommen, wenn der Titel wirklich zur Erkennung passt (auch über Alternativtitel). Vorher landete z. B. „Goodbye Lara“ bei der Krimiserie „Täter unbekannt“.
 - „Anime“ nur noch, wenn TMDB den Titel auch als Animation führt.

@@ -673,7 +673,8 @@ function provHtml(m, onlyFirst = false) {
   let groups = provGroups(m);
   if (!groups.length) return `<div class="facts">Gerade bei keinem Anbieter in Deutschland.</div>`;
   if (onlyFirst) groups = groups.slice(0, 2);
-  return groups.map(([lbl, list, own]) => `<div class="pv-grp"><div class="pv-lbl ${own ? "own" : ""}">${lbl}</div>
+  // Eigene Abos ohne Überschrift – der grüne Rahmen reicht
+  return groups.map(([lbl, list, own]) => `<div class="pv-grp">${own ? "" : `<div class="pv-lbl">${lbl}</div>`}
     <div class="pvs">${list.map((pv) => pvTile(pv, m)).join("")}</div></div>`).join("");
 }
 
@@ -814,7 +815,7 @@ function moreHtml(i) {
   const tm = i.analysis_timings;
   if (tm?.total) {
     const sinceShare = i.analysis_done && i.analysis_done - i.time < 900 ? i.analysis_done - i.time : 0;
-    const parts = [["video", "Video & Bilder"], ["claude", "Claude"], ["tmdb", "TMDB"]].filter(([k]) => tm[k] != null)
+    const parts = [["video", "Video & Bilder"], ["claude", "Claude"], ["tmdb", "TMDB"], ["datenbank", "Datenbanken"], ["justwatch", "JustWatch"]].filter(([k]) => tm[k] != null)
       .map(([k, l]) => `${l} ${secs_(tm[k])}`);
     secs.push(`<div class="more-sec"><h4>Wie schnell?</h4><div class="set-row">${svg("timer")}<div>
       <b style="font-size:20px">${secs_(tm.total)}</b> für die Erkennung
@@ -827,7 +828,7 @@ function moreHtml(i) {
     <div class="sh-acts" style="flex-wrap:wrap">
       ${i.analysis_status && !BUSY.includes(i.analysis_status) ? retryBtn : ""}
       <a class="pill" href="${link}" target="_blank" rel="noopener">${svg("open")}Original</a>
-      ${m?.watch_link ? `<a class="pill" href="${esc(m.watch_link)}" target="_blank" rel="noopener">${svg("film")}TMDB</a>` : ""}
+      ${m?.watch_link ? `<a class="pill" href="${esc(m.watch_link)}" target="_blank" rel="noopener">${svg("film")}${m.source === "anilist" ? "AniList" : "TMDB"}</a>` : ""}
     </div></div>`;
 }
 
