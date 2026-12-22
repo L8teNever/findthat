@@ -731,6 +731,10 @@ function closeDetail() {
   if (location.hash === "#c") return history.back();
   hideDetail();
 }
+document.addEventListener("visibilitychange", () => {
+  const i = detailId && items.find((x) => x.id === detailId);
+  if (i) markResultSeen(i);
+});
 function hideDetail() {
   detailId = null;
   libKey = null;
@@ -945,6 +949,7 @@ function updateFilm() {
   const sig = JSON.stringify([i.status, i.analysis_status, i.analysis_step, i.media, i.analysis, status.tmdb]);
   if (sig === filmSig) return;
   filmSig = sig;
+  markResultSeen(i);
   const html = filmHtml(i), old = box.querySelector(".bigscan");
   if (old && html.startsWith('<div class="bigscan">')) {
     // Scan läuft weiter: nur die Schritte tauschen, damit Animation und Bild nicht neu starten
@@ -1096,10 +1101,19 @@ document.querySelector("#sheet .sh-back").onclick = closeSheet;
 // Frisch geteilt (letzte 2 Minuten) → Sheet einmal von unten zeigen
 const SEEN_KEY = "findthat-sheet-seen", DEVICE_KEY = "findthat-device";
 const seenKey = (i) => `${i.id}:${Math.floor(i.time)}`;
-function markSeen(i) {
+// suffix "": Ansicht wurde geöffnet, ":fertig": fertiges Ergebnis war auf dem Bildschirm
+function wasSeen(i, suffix = "") {
+  try { return JSON.parse(localStorage.getItem(SEEN_KEY) || "[]").includes(seenKey(i) + suffix); } catch (e) { return false; }
+}
+// Fertiges Ergebnis war wirklich auf dem Bildschirm (nicht nur im Hintergrund fertig geworden)
+function markResultSeen(i) {
+  const fertig = i.analysis_status ? !BUSY.includes(i.analysis_status) : i.status === "ok";
+  if (fertig && document.visibilityState === "visible") markSeen(i, ":fertig");
+}
+function markSeen(i, suffix = "") {
   let seen;
   try { seen = JSON.parse(localStorage.getItem(SEEN_KEY) || "[]"); } catch (e) { seen = []; }
-  if (!seen.includes(seenKey(i))) seen.push(seenKey(i));
+  if (!seen.includes(seenKey(i) + suffix)) seen.push(seenKey(i) + suffix);
   try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen.slice(-50))); } catch (e) { /* egal */ }
 }
 // Direktlink vom Teilen (…/fresh/<id>): nur das teilende Handy bekommt ihn
@@ -1110,6 +1124,9 @@ function openPendingFresh() {
   if (!i) return;  // Liste noch nicht geladen – load() versucht es wieder
   pendingFresh = "";
   if (i.device_id) try { localStorage.setItem(DEVICE_KEY, i.device_id); } catch (e) { /* egal */ }
+  // Ergebnis schon gesehen (z. B. App verlassen und wieder geöffnet, Adresse noch …/fresh/<id>): nicht nochmal aufmachen.
+  // Läuft die Erkennung noch, darf die Scan-Ansicht wieder aufgehen.
+  if (wasSeen(i, ":fertig")) return;
   markSeen(i);
   if (detailId) hideDetail();
   openDetail(i.id);
@@ -1234,6 +1251,7 @@ function embedInHa() {
       try {
         const base = window.parent.location.pathname.replace(/\/fresh\/[0-9a-f]+\/?$/, "");
         window.parent.postMessage({ type: "home-assistant/navigate", path: base, options: { replace: true } }, "*");
+        window.parent.history.replaceState(window.parent.history.state, "", base + window.parent.location.search);
       } catch (e) { /* egal */ }
       openPendingFresh();
     }

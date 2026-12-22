@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.14.2
+- Gehst du aus FindThat raus und wieder rein, öffnet sich ein Ergebnis, das du schon gesehen hast, nicht nochmal. Läuft die Erkennung noch, kommt die Scan-Ansicht weiterhin.
+
 ## 0.14.1
 - Fehler behoben: Seit 0.14.0 brach jede Erkennung sofort mit „Erkennung hat nicht geklappt“ ab, weil die Anfrage an Claude falsch zusammengebaut wurde.
 
