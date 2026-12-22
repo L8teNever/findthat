@@ -25,7 +25,7 @@ Eine Automation brauchst du nicht. Das Add-on hört selbst auf das Event `mobile
 
 ## Film-Erkennung mit Claude
 
-1. Oben rechts auf das Terminal-Symbol tippen.
+1. Oben rechts auf das Zahnrad (Einstellungen) tippen und bei Claude auf „Terminal“.
 2. `claude` eingeben, „Claude account with subscription“ wählen.
 3. Den angezeigten Link öffnen, anmelden, den Code ins Terminal einfügen. Danach `/exit`.
 
@@ -42,3 +42,7 @@ Nach jedem geteilten Video lädt FindThat das Video, zieht 6 Standbilder heraus 
 - Vorschaubilder werden lokal gespeichert, weil TikTok-Bildlinks nach ein paar Stunden ablaufen
 
 Alles liegt in `/data` des Add-ons und ist damit in den Home-Assistant-Backups enthalten.
+
+## Wer hat geteilt?
+
+FindThat merkt sich, welcher Home-Assistant-Benutzer einen Link geteilt hat (über die Personen in HA). Über das Filter-Symbol oben rechts zeigst du alle, nur deine oder nur die Links einer bestimmten Person. Die Auswahl bleibt im Browser gespeichert.

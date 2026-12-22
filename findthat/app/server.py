@@ -302,6 +302,7 @@ class App:
         self.analysis_lock = asyncio.Lock()
         self.analysis_active: set[str] = set()
         self.ttyd: asyncio.subprocess.Process | None = None
+        self.users: dict[str, str] = {}  # HA-User-ID -> Anzeigename (aus person.*)
 
     @property
     def options(self) -> dict:
@@ -309,7 +310,43 @@ class App:
         return load_options()
 
     # ---------- Eintrag anlegen ----------
-    async def add(self, raw: dict, source: str) -> dict | None:
+    async def user_name(self, user_id: str) -> str:
+        """Anzeigename zu einer HA-User-ID über die person.*-Entitäten."""
+        if not user_id:
+            return ""
+        if user_id not in self.users and SUPERVISOR_TOKEN and self.session:
+            try:
+                async with self.session.get(f"{HA_API}/states", headers=self._auth(),
+                                            timeout=aiohttp.ClientTimeout(total=10)) as r:
+                    self.read_persons(await r.json())
+            except Exception as e:  # noqa: BLE001
+                log.warning("Personen nicht lesbar: %s", e)
+        return self.users.get(user_id, "")
+
+    def read_persons(self, states: list) -> None:
+        for st in states or []:
+            if str(st.get("entity_id", "")).startswith("person."):
+                a = st.get("attributes") or {}
+                if a.get("user_id"):
+                    self.users[a["user_id"]] = a.get("friendly_name") or st["entity_id"][7:]
+
+    def assign_users(self) -> None:
+        """Ältere Einträge ohne Benutzer bekommen ihn über das gleiche Gerät."""
+        by_device = {i["device"]: (i["user_id"], i.get("user", "")) for i in reversed(self.store.items)
+                     if i.get("user_id") and i.get("device")}
+        changed = False
+        for i in self.store.items:
+            if i.get("user_id"):
+                if self.users.get(i["user_id"]) and i.get("user") != self.users[i["user_id"]]:
+                    i["user"] = self.users[i["user_id"]]
+                    changed = True
+            elif i.get("device") in by_device:
+                i["user_id"], i["user"] = by_device[i["device"]]
+                changed = True
+        if changed:
+            self.store.save()
+
+    async def add(self, raw: dict, source: str, user_id: str = "", user: str = "") -> dict | None:
         text = raw.get("text") or ""
         url = raw.get("url") or ""
         if not url:
@@ -341,6 +378,8 @@ class App:
             "subject": raw.get("subject", ""),
             "caller": (raw.get("caller") or "").replace("android-app://", ""),
             "device": device,
+            "user_id": user_id,
+            "user": user or await self.user_name(user_id),
             "time": time.time(),
             "status": "lädt",
             "done": False,
@@ -349,7 +388,9 @@ class App:
         }
         self.store.items.insert(0, item)
         self.store.save()
-        log.info("Neu: %s (%s)", url, device)
+        if user_id:
+            self.assign_users()
+        log.info("Neu: %s (%s, %s)", url, device, item["user"] or "?")
         opts = self.options
         if opts.get("open_app", True) and raw.get("device_id"):
             self.spawn(self.open_app(raw["device_id"]))
@@ -480,6 +521,7 @@ class App:
                     await ws.send_json({"id": 2, "type": "subscribe_events", "event_type": "mobile_app.share"})
                     await ws.send_json({"id": 3, "type": "get_services"})
                     await ws.send_json({"id": 4, "type": "get_panels"})
+                    await ws.send_json({"id": 5, "type": "get_states"})
                     log.info("Mit Home Assistant verbunden, warte auf geteilte Links")
                     async for msg in ws:
                         if msg.type != aiohttp.WSMsgType.TEXT:
@@ -500,8 +542,13 @@ class App:
                             for key, panel in (data.get("result") or {}).items():
                                 if (panel.get("config") or {}).get("addon") == ADDON_SLUG:
                                     self.panel_path = panel.get("url_path") or key
+                        elif data.get("id") == 5 and data.get("type") == "result":
+                            self.read_persons(data.get("result"))
+                            self.assign_users()
                         elif data.get("type") == "event":
-                            await self.add(data["event"].get("data", {}), "Home Assistant")
+                            ev = data["event"]
+                            await self.add(ev.get("data", {}), "Home Assistant",
+                                           user_id=(ev.get("context") or {}).get("user_id") or "")
             except Exception as e:  # noqa: BLE001
                 log.warning("Verbindung zu Home Assistant verloren: %s – neuer Versuch in 10 s", e)
             await asyncio.sleep(10)
@@ -510,12 +557,24 @@ class App:
     async def index(self, _: web.Request) -> web.Response:
         return web.FileResponse(STATIC_DIR / "index.html")
 
+    @staticmethod
+    def request_user(request: web.Request) -> tuple[str, str]:
+        """Ingress liefert den angemeldeten HA-Benutzer als Header."""
+        h = request.headers
+        return (h.get("X-Remote-User-Id", ""),
+                h.get("X-Remote-User-Display-Name") or h.get("X-Remote-User-Name", ""))
+
+    async def me(self, request: web.Request) -> web.Response:
+        uid, name = self.request_user(request)
+        return web.json_response({"id": uid, "name": self.users.get(uid) or name})
+
     async def list_items(self, _: web.Request) -> web.Response:
         return web.json_response(self.store.items)
 
     async def post_item(self, request: web.Request) -> web.Response:
         body = await request.json()
-        item = await self.add({"text": body.get("url", "")}, "Manuell")
+        uid, uname = self.request_user(request)
+        item = await self.add({"text": body.get("url", "")}, "Manuell", user_id=uid, user=uname)
         if not item:
             return web.json_response({"error": "Kein Link gefunden"}, status=400)
         return web.json_response(item)
@@ -733,6 +792,7 @@ class App:
         app.router.add_post("/api/items/{id}/analyze", self.analyze_item)
         app.router.add_get("/api/frame/{id}/{n}", self.frame)
         app.router.add_get("/api/status", self.status)
+        app.router.add_get("/api/me", self.me)
         app.router.add_route("*", "/terminal/{path:.*}", self.terminal)
         app.router.add_get("/terminal", self.terminal_redirect)
         return app

@@ -52,7 +52,7 @@
   .info { flex: 1; min-width: 0; text-decoration: none; color: inherit; }
   .name { font-size: 14px; font-weight: 500; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sub { font-size: 12px; color: var(--muted); line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sub.note { color: var(--text); opacity: .8; }
+  .sub.note, .who.note { color: var(--text); opacity: .8; }
   .btns { display: flex; gap: 8px; flex: none; }
   .btn { width: 40px; height: 40px; border: 0; border-radius: 10px; background: var(--btn); color: var(--text); display: grid; place-items: center; cursor: pointer; }
   .btn svg { width: 20px; height: 20px; pointer-events: none; }
@@ -211,6 +211,45 @@
   .more-sec .frames { padding: 4px 0 0; }
   .more-sec .frames img { height: 120px; }
 
+  /* Übersicht: Cover groß, Name daneben */
+  .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; }
+  .tile { align-items: stretch; gap: 14px; padding: 10px; min-height: 0; overflow: hidden; transition: transform .15s; }
+  .tile:active { transform: scale(.99); }
+  .tile .cover { width: 72px; aspect-ratio: 2 / 3; border-radius: 10px; flex: none; display: grid; place-items: center; background: var(--c-bg) center / cover no-repeat; color: var(--c); box-shadow: 0 4px 14px rgba(0,0,0,.3); position: relative; overflow: hidden; cursor: pointer; }
+  .tile .cover svg { width: 26px; height: 26px; }
+  .tile .cover.busy::before { content: ""; position: absolute; inset: 0; backdrop-filter: blur(4px) brightness(.7); }
+  .tile .cover.busy::after { content: ""; position: absolute; left: 0; right: 0; height: 40%; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--primary) 60%, transparent), transparent); animation: scanY2 1.6s linear infinite; }
+  .tile .info { display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 2px 0; }
+  .tile .kick { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--primary); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .kick.dim { color: var(--muted); }
+  .tile .ttl { font-size: 18px; font-weight: 600; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+  .tile .ttl.dim { color: var(--muted); font-weight: 500; font-size: 16px; }
+  .tile .ttl small { color: var(--muted); font-weight: 400; font-size: 15px; }
+  .tile .mini { display: flex; gap: 5px; margin-top: 4px; }
+  .tile .mini span { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; background: var(--pc); color: var(--pt, #fff); font-size: 9px; font-weight: 800; letter-spacing: -.02em; }
+  .tile .who { font-size: 12px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .btns { flex-direction: column; justify-content: space-between; }
+  .tile.open .btns { position: static; flex-direction: row; align-items: center; }
+  .tile.open .info { display: none; }
+  .tile.open .menu { flex: 1; justify-content: flex-end; }
+  .fchip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 6px 0 12px; border-radius: 16px; border: 0; background: color-mix(in srgb, var(--primary) 20%, transparent); color: var(--primary); font: inherit; font-size: 13px; cursor: pointer; margin-left: auto; }
+  .fchip svg { width: 16px; height: 16px; }
+  .iconbtn.act { color: var(--primary); }
+  .opt { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 6px; border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+  .opt:last-child { border-bottom: 0; }
+  .opt .av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--btn); font-weight: 600; flex: none; }
+  .opt .av svg { width: 20px; height: 20px; }
+  .opt span.c { margin-left: auto; color: var(--muted); font-size: 13px; }
+  .opt.on { color: var(--primary); }
+  .opt.on .av { background: color-mix(in srgb, var(--primary) 22%, transparent); }
+  #settings { display: none; position: fixed; inset: 0; z-index: 15; background: var(--bg); overflow-y: auto; }
+  #settings.show { display: block; }
+  .set-row { display: flex; align-items: center; gap: 14px; }
+  .set-row > svg { width: 28px; height: 28px; color: var(--primary); }
+  .set-row > div { flex: 1; min-width: 0; }
+  .set-row b { font-weight: 500; }
+  .ok-c { color: #4caf50; } .bad-c { color: #ff9800; }
+  @media (max-width: 420px) { .topbar h1 small { display: none; } .tile .ttl { font-size: 17px; } }
   #term { display: none; position: fixed; inset: 0; z-index: 20; background: var(--bg); flex-direction: column; }
   #term.show { display: flex; }
   #term iframe { flex: 1; border: 0; width: 100%; background: #111318; border-radius: var(--radius); }
@@ -226,7 +265,8 @@
     <form id="addForm" style="display:contents"><input class="field" id="newUrl" type="url" placeholder="Link einfügen und Enter …"></form>
     <button class="iconbtn" id="addBtn" title="Link hinzufügen"></button>
     <button class="iconbtn" id="searchBtn" title="Suchen"></button>
-    <button class="iconbtn" id="termBtn" title="Terminal (Claude)"></button>
+    <button class="iconbtn" id="filterBtn" title="Filtern"></button>
+    <button class="iconbtn" id="setBtn" title="Einstellungen"></button>
   </div>
 </div>
 <div class="wrap" style="padding-top:0">
@@ -234,12 +274,20 @@
     <button class="tab on" data-show="open">Offen</button>
     <button class="tab" data-show="done">Erledigt</button>
     <button class="tab" data-show="all">Alle</button>
+    <span id="fchip" style="margin-left:auto;display:flex"></span>
   </div>
 </div>
 <div id="banners"></div>
 <main id="list"></main>
 <div id="detail"></div>
 <div id="sheet"><div class="sh-back"></div><div class="sh-card"><div class="sh-grab"></div><div id="shBody"></div></div></div>
+<div id="settings">
+  <div class="wrap" style="padding-bottom:0"><div class="topbar" style="padding-left:4px">
+    <button class="iconbtn" id="eBack" title="Zurück"></button>
+    <h1 style="font-size:18px">Einstellungen</h1>
+  </div></div>
+  <div class="d-body" id="eBody"></div>
+</div>
 <div id="term">
   <div class="wrap" style="padding-bottom:0"><div class="topbar" style="padding-left:4px">
     <button class="iconbtn" id="tBack" title="Zurück"></button>
@@ -276,6 +324,11 @@ const MDI = {
   console: "M20,19V7H4V19H20M20,3A2,2 0 0,1 22,5V19A2,2 0 0,1 20,21H4A2,2 0 0,1 2,19V5C2,3.89 2.9,3 4,3H20M13,17V15H18V17H13M9.58,13L5.57,9H8.4L11.7,12.3C12.09,12.69 12.09,13.33 11.7,13.72L8.42,17H5.59L9.58,13Z",
   star: "M12,17.27L18.18,21L16.54,13.64L22,8.84L14.81,8.21L12,1.5L9.19,8.21L2,8.84L7.45,13.64L5.82,21L12,17.27Z",
   alert: "M13,13H11V7H13M13,17H11V15H13M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z",
+  filter: "M6,13H18V11H6M3,6V8H21V6M10,18H14V16H10V18Z",
+  cog: "M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z",
+  account: "M12,4A4,4 0 0,1 16,8A4,4 0 0,1 12,12A4,4 0 0,1 8,8A4,4 0 0,1 12,4M12,14C16.42,14 20,15.79 20,18V20H4V18C4,15.79 7.58,14 12,14Z",
+  group: "M16 17V19H2V17S2 13 9 13 16 17 16 17M12.5 7.5A3.5 3.5 0 1 0 9 11A3.5 3.5 0 0 0 12.5 7.5M15.94 13A5.32 5.32 0 0 1 18 17V19H22V17S22 13.37 15.94 13M15 4A3.39 3.39 0 0 0 13.07 4.59A5 5 0 0 1 13.07 10.41A3.39 3.39 0 0 0 15 11A3.5 3.5 0 0 0 18.5 7.5A3.5 3.5 0 0 0 15 4Z",
+  timer: "M12,20A7,7 0 0,1 5,13A7,7 0 0,1 12,6A7,7 0 0,1 19,13A7,7 0 0,1 12,20M19.03,7.39L20.45,5.97C20,5.46 19.55,5 19.04,4.56L17.62,6C16.07,4.74 14.12,4 12,4A9,9 0 0,0 3,13A9,9 0 0,0 12,22C17,22 21,17.97 21,13C21,10.88 20.26,8.93 19.03,7.39M11,14H13V8H11M15,1H9V3H15V1Z",
   key: "M7,14A2,2 0 0,1 5,12A2,2 0 0,1 7,10A2,2 0 0,1 9,12A2,2 0 0,1 7,14M12.65,10C11.83,7.67 9.61,6 7,6A6,6 0 0,0 1,12A6,6 0 0,0 7,18C9.61,18 11.83,16.33 12.65,14H17V18H21V14H23V10H12.65Z",
 };
 const svg = (n) => `<svg viewBox="0 0 24 24"><path d="${MDI[n]}"/></svg>`;
@@ -333,17 +386,33 @@ async function load() { try { items = await api("api/items"); render(); updateFi
 // Vorschaubild; nach dem Aufräumen ersatzweise das Filmcover
 const thumbUrl = (i) => i.thumb ? `api/thumb/${i.id}` : (i.media?.poster || "");
 
+// Was zeigt die Kachel? Film im Vordergrund, TikTok-Infos bleiben weg.
+function tileView(i) {
+  const a = i.analysis_status, m = i.media, g = i.analysis || {}, p = P(i.platform);
+  const video = !!a || ["tiktok", "instagram", "youtube"].includes(i.platform);
+  if (m) return { img: m.poster || thumbUrl(i), kick: [kind(m.type, m.anime), m.year].filter(Boolean).join(" · "), title: esc(m.title), m, cat: m.anime ? "anime" : m.type === "tv" ? "tv" : "movie" };
+  if (BUSY.includes(a) || (!a && i.status === "lädt"))
+    return { img: thumbUrl(i), busy: true, kick: "Wird erkannt", title: `Film wird gesucht ${dots}`, dim: true, cat: "busy" };
+  if ((a === "ok" || a === "nicht_gefunden") && g.title)
+    return { img: thumbUrl(i), kick: kind(g.type, g.is_anime) + (g.year ? " · " + g.year : ""), title: esc(g.title) + (a === "nicht_gefunden" ? " <small>?</small>" : ""), cat: g.is_anime ? "anime" : g.type === "tv" ? "tv" : "movie" };
+  if (!video) return { img: thumbUrl(i), kick: p.name, kickDim: true, title: esc(i.title || i.url), cat: "other" };
+  const why = { kein_film: "Kein Film erkannt", kein_login: "Claude nicht angemeldet", fehler: "Erkennung fehlgeschlagen" }[a] || "Noch nicht erkannt";
+  return { img: thumbUrl(i), kick: p.name, kickDim: true, title: why, dim: true, cat: "other" };
+}
+
 function tile(i) {
-  const p = P(i.platform), link = esc(i.final_url || i.url);
-  const style = `--c:${p.color};--c-bg:${thumbUrl(i) ? `url('${thumbUrl(i)}')` : `color-mix(in srgb, ${p.color} 20%, transparent)`}`;
-  const sub = [i.author && "@" + esc(i.author), when(i.time), i.status === "lädt" && "lädt …"].filter(Boolean).join(" · ");
+  const p = P(i.platform), v = tileView(i);
+  const style = `--c:${p.color};--c-bg:${v.img ? `url('${esc(v.img)}')` : `color-mix(in srgb, ${p.color} 20%, transparent)`}`;
+  const prov = v.m ? (provGroups(v.m)[0]?.[1] || []).slice(0, 5) : [];
+  const by = [i.user || i.device, when(i.time)].filter(Boolean).map(esc).join(" · ");
   return `<div class="tile ${i.done ? "done" : ""} ${openTile === i.id ? "open" : ""}" data-id="${i.id}">
-    <a class="thumb" href="${link}" target="_blank" rel="noopener" style="${style}">${thumbUrl(i) ? "" : svg(p.icon)}</a>
+    <div class="cover ${v.busy ? "busy" : ""}" data-act="detail" style="${style}">${v.img ? "" : svg(p.icon)}</div>
     <div class="info" data-act="detail">
-      <div class="name">${esc(i.title || i.shared_text || i.url)}</div>
-      ${i.note ? `<div class="sub note">${esc(i.note)}</div>` : ""}
-      <div class="sub">${sub}</div>
-      ${filmChip(i)}
+      <div class="kick ${v.kickDim ? "dim" : ""}">${esc(v.kick)}</div>
+      <div class="ttl ${v.dim ? "dim" : ""}">${v.title}</div>
+      ${prov.length ? `<div class="mini">${prov.map((pv) => `<span title="${esc(pv.label)}" style="--pc:${pv.color}${pv.text ? `;--pt:${pv.text}` : ""}${pv.glyph.length >= 4 ? ";font-size:7px" : ""}">${esc(pv.glyph)}</span>`).join("")}</div>` : ""}
+      ${i.note ? `<div class="who note">${esc(i.note)}</div>` : ""}
+      <div class="who">${by}</div>
     </div>
     <div class="btns">
       <div class="menu">
@@ -357,12 +426,53 @@ function tile(i) {
   </div>`;
 }
 
+// ---------- Wer hat geteilt? Filter ----------
+const FILTER_KEY = "findthat-filter";
+let me = { id: "", name: "" }, who = localStorage.getItem(FILTER_KEY) || "all";
+function people() {
+  const map = new Map();
+  for (const i of items) if (i.user_id) {
+    const e = map.get(i.user_id) || { id: i.user_id, name: i.user || "Unbekannt", n: 0 };
+    e.n++; if (i.user) e.name = i.user;
+    map.set(i.user_id, e);
+  }
+  return [...map.values()].sort((a, b) => (b.id === me.id) - (a.id === me.id) || b.n - a.n);
+}
+function whoMatch(i) {
+  if (who === "all") return true;
+  return i.user_id === (who === "me" ? me.id : who);
+}
+function whoLabel() {
+  if (who === "me") return "Nur meine";
+  return "Nur " + (people().find((x) => x.id === who)?.name || "…");
+}
+function filterHtml() {
+  const opt = (val, icon, label, n) => `<button class="opt ${who === val ? "on" : ""}" data-who="${esc(val)}">
+    <span class="av">${icon}</span>${label}<span class="c">${who === val ? svg("check") : n ?? ""}</span></button>`;
+  const ps = people();
+  return `<div class="sh-res"><div class="kicker">Anzeigen</div><h2 style="font-size:20px;margin-bottom:8px">Wer hat geteilt?</h2>
+    ${opt("all", svg("group"), "Alle", items.length)}
+    ${me.id ? opt("me", svg("account"), `Nur meine${me.name ? ` <span class="facts">&nbsp;(${esc(me.name)})</span>` : ""}`, items.filter((i) => i.user_id === me.id).length) : ""}
+    ${ps.filter((x) => x.id !== me.id).map((x) => opt(x.id, esc((x.name[0] || "?").toUpperCase()), "Nur " + esc(x.name), x.n)).join("")}
+    ${!ps.length ? `<div class="facts" style="padding:10px 6px">Bei neuen Links wird gespeichert, wer sie geteilt hat.</div>` : ""}
+  </div>`;
+}
+function setWho(val) {
+  who = val;
+  try { localStorage.setItem(FILTER_KEY, val); } catch (e) { /* egal */ }
+  render();
+}
+
+const CATS = [["busy", "Wird erkannt"], ["anime", "Anime"], ["tv", "Serien"], ["movie", "Filme"], ["other", "Sonstiges"]];
 function render() {
   const q = $("q").value.toLowerCase().trim();
-  const list = items.filter((i) =>
+  const mine = items.filter(whoMatch);
+  const list = mine.filter((i) =>
     (show === "all" || (show === "done") === !!i.done) &&
-    (!q || [i.title, i.author, i.url, i.note, i.shared_text, i.description].join(" ").toLowerCase().includes(q)));
-  $("count").textContent = `${items.filter((i) => !i.done).length} offen`;
+    (!q || [i.title, i.media?.title, i.media?.original_title, i.analysis?.title, i.url, i.note, i.user].join(" ").toLowerCase().includes(q)));
+  $("count").textContent = `${mine.filter((i) => !i.done).length} offen`;
+  $("filterBtn").classList.toggle("act", who !== "all");
+  $("fchip").innerHTML = who !== "all" ? `<button class="fchip" data-who="all">${esc(whoLabel())}${svg("close")}</button>` : "";
 
   if (!list.length) {
     $("list").innerHTML = `<div class="empty">${svg("bookmark")}<br>${items.length ? "Hier ist nichts." :
@@ -370,12 +480,10 @@ function render() {
     return;
   }
   const groups = {};
-  for (const i of list) (groups[i.platform] ||= []).push(i);
-  $("list").innerHTML = Object.entries(groups)
-    .sort((a, b) => b[1].length - a[1].length)
-    .map(([k, arr]) => `<section>
-      <h2><span style="color:${P(k).color};display:flex">${svg(P(k).icon)}</span>${P(k).name} <span>${arr.length}</span></h2>
-      <div class="list">${arr.map(tile).join("")}</div>
+  for (const i of list) (groups[tileView(i).cat] ||= []).push(i);
+  $("list").innerHTML = CATS.filter(([k]) => groups[k]).map(([k, lbl]) => `<section>
+      <h2>${lbl} <span>${groups[k].length}</span></h2>
+      <div class="list">${groups[k].map(tile).join("")}</div>
     </section>`).join("");
 }
 
@@ -452,8 +560,8 @@ async function openDetail(id) {
       <a class="src" href="${link}" target="_blank" rel="noopener">
         <span class="pic" style="${style}">${thumbUrl(i) ? "" : svg(p.icon)}</span>
         <div>
-          <div class="t">${esc(i.title || i.shared_text || i.url)}</div>
-          <div class="sub">${[p.name, i.author && "@" + esc(i.author), "geteilt " + when(i.time)].filter(Boolean).join(" · ")}</div>
+          <div class="t">Original auf ${p.name} ansehen</div>
+          <div class="sub">${["geteilt " + when(i.time), (i.user || i.device) && "von " + esc(i.user || i.device)].filter(Boolean).join(" ")}</div>
           ${i.note ? `<div class="sub note">${esc(i.note)}</div>` : ""}
         </div>
         <span class="iconbtn" style="width:36px;height:36px">${svg("open")}</span>
@@ -665,6 +773,8 @@ function freshHtml(i) {
   </div>`;
 }
 
+const secs_ = (x) => x < 60 ? `${String(Math.round(x * 10) / 10).replace(".", ",")} s` : `${Math.floor(x / 60)}:${String(Math.round(x % 60)).padStart(2, "0")} min`;
+
 function moreHtml(i) {
   const m = i.media, g = i.analysis || {}, link = esc(i.final_url || i.url);
   const secs = [];
@@ -675,6 +785,16 @@ function moreHtml(i) {
   if (g.reason) secs.push(`<div class="more-sec"><h4>Warum das?</h4>${esc(g.reason)}
     <div class="facts" style="margin-top:6px">${[g.confidence && `Sicherheit: ${esc(g.confidence)}`,
       g.frames_match === true ? "Bilder passen" : g.frames_match === false ? "Bilder passen nicht eindeutig" : ""].filter(Boolean).join(" · ")}</div></div>`);
+  const tm = i.analysis_timings;
+  if (tm?.total) {
+    const sinceShare = i.analysis_done && i.analysis_done - i.time < 900 ? i.analysis_done - i.time : 0;
+    const parts = [["video", "Video & Bilder"], ["claude", "Claude"], ["tmdb", "TMDB"]].filter(([k]) => tm[k] != null)
+      .map(([k, l]) => `${l} ${secs_(tm[k])}`);
+    secs.push(`<div class="more-sec"><h4>Wie schnell?</h4><div class="set-row">${svg("timer")}<div>
+      <b style="font-size:20px">${secs_(tm.total)}</b> für die Erkennung
+      ${sinceShare > tm.total + 1 ? `<div class="facts">${secs_(sinceShare)} vom Teilen bis zum Ergebnis</div>` : ""}
+      <div class="facts">${parts.join(" · ")}</div></div></div></div>`);
+  }
   if (i.frames) secs.push(`<div class="more-sec"><h4>Screenshots aus dem Video</h4>${framesHtml(i)}</div>`);
   if (!secs.length) secs.push(`<div class="more-sec facts">Noch keine Erkennung vorhanden.</div>`);
   return `<div class="sh-res">${secs.join("")}
@@ -687,9 +807,14 @@ function moreHtml(i) {
 
 function renderSheet() {
   if (!sheetMode) return;
+  if (sheetMode === "filter") {
+    const sig = JSON.stringify(["filter", who, people(), me]);
+    if (sig !== sheetSig) { sheetSig = sig; $("shBody").innerHTML = filterHtml(); }
+    return;
+  }
   const i = items.find((x) => x.id === sheetId);
   if (!i) return closeSheet();
-  const sig = JSON.stringify([sheetMode, i.status, i.analysis_status, i.analysis_step, i.media, i.analysis, i.frames]);
+  const sig = JSON.stringify([sheetMode, i.status, i.analysis_status, i.analysis_step, i.media, i.analysis, i.frames, i.analysis_timings]);
   if (sig === sheetSig) return;
   sheetSig = sig;
   $("shBody").innerHTML = sheetMode === "fresh" ? freshHtml(i) : moreHtml(i);
@@ -737,7 +862,7 @@ document.querySelector("#sheet .sh-back").onclick = closeSheet;
 // Frisch geteilt (letzte 2 Minuten) → Sheet einmal von unten zeigen
 const SEEN_KEY = "findthat-sheet-seen";
 function checkFresh() {
-  if (sheetMode || detailId || $("term").classList.contains("show")) return;
+  if (sheetMode || detailId || $("term").classList.contains("show") || $("settings").classList.contains("show")) return;
   let seen;
   try { seen = JSON.parse(localStorage.getItem(SEEN_KEY) || "[]"); } catch (e) { seen = []; }
   const now = Date.now() / 1000, key = (i) => `${i.id}:${Math.floor(i.time)}`;
@@ -764,8 +889,46 @@ async function loadStatus() {
   updateFilm();
 }
 
+// Einstellungen
+$("setBtn").innerHTML = svg("cog");
+$("filterBtn").innerHTML = svg("filter");
+$("eBack").innerHTML = svg("back");
+$("filterBtn").onclick = () => openSheet("filter", null);
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-who]");
+  if (!el) return;
+  setWho(el.dataset.who);
+  if (sheetMode === "filter") closeSheet();
+});
+function settingsHtml() {
+  const done = items.filter((i) => i.analysis_timings?.total);
+  const avg = done.length ? done.reduce((s, i) => s + i.analysis_timings.total, 0) / done.length : 0;
+  const found = items.filter((i) => i.media).length;
+  return `<div class="fsec"><div class="set-row">${svg("console")}<div><b>Claude</b><div class="facts ${status.claude_login ? "ok-c" : "bad-c"}">
+      ${status.claude_login ? "Angemeldet, Filme werden automatisch erkannt" : "Nicht angemeldet: im Terminal <code>claude</code> eingeben und anmelden"}</div></div>
+      <button class="pill ${status.claude_login ? "" : "pri"}" data-film="term">Terminal</button></div></div>
+    <div class="fsec"><div class="set-row">${svg("key")}<div><b>TMDB</b><div class="facts ${status.tmdb ? "ok-c" : "bad-c"}">
+      ${status.tmdb ? "Schlüssel eingetragen: Cover und Streaming-Infos aktiv" : "Kein Schlüssel: in den Add-on-Optionen <code>tmdb_api_key</code> eintragen"}</div></div></div></div>
+    <div class="fsec"><div class="set-row">${svg("account")}<div><b>Angemeldet als</b><div class="facts">${esc(me.name || "unbekannt")}</div></div></div></div>
+    <div class="fsec"><div class="set-row">${svg("timer")}<div><b>Statistik</b><div class="facts">
+      ${items.length} gespeichert · ${found} Filme/Serien gefunden${avg ? ` · im Schnitt ${secs_(avg)} pro Erkennung` : ""}</div></div></div></div>
+    <div class="facts" style="padding:12px 6px">Weitere Optionen (App öffnen, Aufräumen nach Tagen, Modell) stehen in Home Assistant unter Add-ons → FindThat → Konfiguration.</div>`;
+}
+function openSettings() {
+  $("eBody").innerHTML = settingsHtml();
+  $("settings").classList.add("show");
+  document.body.classList.add("detail-open");
+  if (location.hash !== "#e") history.pushState(null, "", "#e");
+}
+function hideSettings() {
+  $("settings").classList.remove("show");
+  if (!$("detail").classList.contains("show")) document.body.classList.remove("detail-open");
+}
+$("setBtn").onclick = openSettings;
+$("eBack").onclick = () => (location.hash === "#e" ? history.back() : hideSettings());
+window.addEventListener("popstate", () => { if (location.hash !== "#e" && location.hash !== "#t") hideSettings(); });
+
 // Terminal
-$("termBtn").innerHTML = svg("console");
 $("tBack").innerHTML = svg("back");
 function openTerm() {
   $("tHint").innerHTML = status.claude_login
@@ -779,10 +942,9 @@ function openTerm() {
 }
 function hideTerm() {
   $("term").classList.remove("show");
-  if (!$("detail").classList.contains("show")) document.body.classList.remove("detail-open");
-  loadStatus();
+  if (!$("detail").classList.contains("show") && !$("settings").classList.contains("show")) document.body.classList.remove("detail-open");
+  loadStatus().then(() => { if ($("settings").classList.contains("show")) $("eBody").innerHTML = settingsHtml(); });
 }
-$("termBtn").onclick = openTerm;
 $("tBack").onclick = () => (location.hash === "#t" ? history.back() : hideTerm());
 window.addEventListener("popstate", () => { if (location.hash !== "#t") hideTerm(); });
 
@@ -845,6 +1007,7 @@ document.querySelectorAll(".menubtn").forEach((b) => {
 embedInHa();
 
 adoptTheme();
+api("api/me").then((r) => { me = r; render(); }).catch(() => {});
 loadStatus();
 setInterval(loadStatus, 15000);
 setInterval(() => { if (!document.activeElement?.matches("input")) load(); }, 4000);

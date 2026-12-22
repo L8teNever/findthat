@@ -221,9 +221,22 @@ async def tmdb_lookup(session: aiohttp.ClientSession, guess: dict, key: str, reg
 
 async def analyze(session: aiohttp.ClientSession, item: dict, options: dict, save) -> None:
     """Komplette Erkennung für ein Item; schreibt Status/Ergebnis direkt ins Item."""
+    t0 = time.monotonic()
+    timings: dict[str, float] = {}
+    mark = [t0]
+
+    def lap(name: str) -> None:
+        now = time.monotonic()
+        timings[name] = round(now - mark[0], 1)
+        mark[0] = now
+
     def step(status: str, text: str = "") -> None:
         item["analysis_status"] = status
         item["analysis_step"] = text
+        if status != "läuft" and timings:
+            timings["total"] = round(time.monotonic() - t0, 1)
+            item["analysis_timings"] = dict(timings)
+            item["analysis_done"] = time.time()
         save()
 
     if not claude_logged_in():
@@ -232,10 +245,12 @@ async def analyze(session: aiohttp.ClientSession, item: dict, options: dict, sav
     try:
         step("läuft", "Video wird geladen …")
         frames = await extract_frames(item)
+        lap("video")
         item["frames"] = len(frames)
         item["analysis_time"] = time.time()
         step("läuft", "Claude schaut Kommentare und Bilder durch …")
         guess = await ask_claude(item, FRAMES_DIR / item["id"], options.get("claude_model") or "haiku")
+        lap("claude")
         item["analysis"] = guess
         if not guess.get("is_media") or not guess.get("title"):
             item["media"] = None
@@ -248,6 +263,7 @@ async def analyze(session: aiohttp.ClientSession, item: dict, options: dict, sav
             return
         step("läuft", "Suche bei TMDB …")
         item["media"] = await tmdb_lookup(session, guess, key, options.get("tmdb_region") or "DE")
+        lap("tmdb")
         step("ok" if item["media"] else "nicht_gefunden")
         log.info("Erkannt: %s -> %s", item["url"], guess.get("title"))
     except PermissionError as e:
@@ -255,5 +271,6 @@ async def analyze(session: aiohttp.ClientSession, item: dict, options: dict, sav
         item["analysis_login"] = login_stamp()
         step("kein_login")
     except Exception as e:  # noqa: BLE001
+        lap("abbruch")
         log.warning("Erkennung fehlgeschlagen für %s: %s", item["url"], e)
         step("fehler", str(e)[:300])

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0
+- Neue Übersicht: großes Cover links, Film-/Serienname groß daneben, Anbieter-Icons, wer geteilt hat. TikTok-Titel, Hashtags und Autor werden nicht mehr gezeigt. Gruppiert nach Wird erkannt, Anime, Serien, Filme, Sonstiges.
+- Es wird gespeichert, welcher Home-Assistant-Benutzer einen Link geteilt hat. Filter oben rechts: Alle, Nur meine oder nur von einer Person.
+- Neue Einstellungsseite (Zahnrad): Claude-Status mit Terminal, TMDB-Status, angemeldeter Benutzer, Statistik. Das Terminal ist nicht mehr in der Kopfzeile.
+- Unter ⋮ steht jetzt, wie schnell die Erkennung war (gesamt, Video, Claude, TMDB).
+
 ## 0.7.0
 - Nach dem Teilen kommt am Handy ein Menü von unten: erst eine Lade-Animation, dann Cover, Name und wo es läuft.
 - Streaming-Anbieter mit eigenen, einheitlichen Icons; Doppelte (z. B. Crunchyroll + Crunchyroll Amazon Channel, Netflix mit Werbung) werden zusammengefasst. Tippen öffnet die Suche beim Anbieter.
