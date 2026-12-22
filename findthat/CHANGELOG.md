@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0
+- Anime-Erkennung: Claude erkennt Anime (auch Abkürzungen wie AOT/JJK und Romaji-Titel), TMDB-Suche bevorzugt japanische Animation statt Realverfilmungen.
+- Anzeige als Anime-Serie / Anime-Film, Streaming-Anbieter wie Crunchyroll erscheinen automatisch.
+
 ## 0.5.3
 - App öffnen: Timeouts, Hintergrund-Tasks werden festgehalten, mehr Log-Ausgaben.
 

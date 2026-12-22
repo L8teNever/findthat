@@ -447,6 +447,7 @@ $("detail").addEventListener("click", (e) => {
 
 
 // ---------- Film-Erkennung ----------
+const kind = (type, anime) => anime ? (type === "tv" ? "Anime-Serie" : "Anime-Film") : (type === "tv" ? "Serie" : "Film");
 let status = { claude_login: true, tmdb: true, terminal: true };
 const BUSY = ["wartet", "läuft"];
 const dots = `<span class="dot3"><i></i><i></i><i></i></span>`;
@@ -454,7 +455,7 @@ const dots = `<span class="dot3"><i></i><i></i><i></i></span>`;
 function filmChip(i) {
   const a = i.analysis_status, m = i.media, g = i.analysis || {};
   if (!a) return "";
-  if (BUSY.includes(a)) return `<span class="chip busy">${svg("film")}Film wird gesucht ${dots}</span>`;
+  if (BUSY.includes(a)) return `<span class="chip busy">${svg("film")}Wird erkannt ${dots}</span>`;
   if (a === "ok" && (m || g.title)) {
     const t = m ? m.title : g.title, y = m ? m.year : g.year;
     return `<span class="chip">${svg("film")}${esc(t)}${y ? ` (${y})` : ""}</span>`;
@@ -483,7 +484,7 @@ function filmHtml(i) {
   if (BUSY.includes(a)) return `<div class="film"><div class="scan">
       <div class="poster"></div>
       <div style="flex:1;min-width:0">
-        <div style="display:flex;align-items:center;gap:10px"><div class="ring"></div><b style="font-weight:500">Film wird gesucht …</b></div>
+        <div style="display:flex;align-items:center;gap:10px"><div class="ring"></div><b style="font-weight:500">Film, Serie oder Anime wird gesucht …</b></div>
         <div class="facts" style="margin:6px 0 4px">${esc(i.analysis_step || "Einen Moment")}</div>
         <div class="skel" style="width:70%"></div><div class="skel" style="width:90%"></div><div class="skel" style="width:55%"></div>
       </div></div></div>`;
@@ -492,18 +493,18 @@ function filmHtml(i) {
       <div class="actions"><button class="pill pri" data-film="term">${svg("console")}Terminal öffnen</button>${retry}</div></div></div>`;
   if (a === "fehler") return `<div class="film"><div class="msg"><b>Erkennung hat nicht geklappt.</b><br>
       <span class="facts">${esc(i.analysis_step)}</span><div class="actions">${retry}</div></div></div>`;
-  if (a === "kein_film") return `<div class="film"><div class="msg"><b>Kein Film und keine Serie.</b><br>
+  if (a === "kein_film") return `<div class="film"><div class="msg"><b>Kein Film, keine Serie und kein Anime.</b><br>
       <span class="facts">${esc(g.reason || "")}</span><div class="actions">${retry}</div></div>${framesHtml(i)}</div>`;
 
   const why = g.reason ? `<div class="why"><b>Warum:</b> ${esc(g.reason)}${g.confidence ? ` · Sicherheit: ${esc(g.confidence)}` : ""}${g.frames_match === true ? " · Bilder passen" : g.frames_match === false ? " · Bilder passen nicht eindeutig" : ""}</div>` : "";
   if (!m) return `<div class="film"><div class="top"><div class="poster"></div><div class="main">
       <div class="kicker">${a === "nicht_gefunden" ? "Nicht bei TMDB gefunden" : "Erkannt"}</div>
       <h3>${esc(g.title || "?")} ${g.year ? `<span>(${g.year})</span>` : ""}</h3>
-      <div class="facts">${g.type === "tv" ? "Serie" : "Film"}${g.season ? ` · Staffel ${g.season}` : ""}${g.episode ? `, Folge ${g.episode}` : ""}</div>
+      <div class="facts">${kind(g.type, g.is_anime)}${g.season ? ` · Staffel ${g.season}` : ""}${g.episode ? `, Folge ${g.episode}` : ""}</div>
       ${!status.tmdb ? `<div class="ov">Trag in den Add-on-Optionen einen TMDB-Schlüssel ein, dann gibt es Cover, Beschreibung und Streaming-Infos.</div>` : ""}
       </div></div>${why}<div class="actions">${retry}</div>${framesHtml(i)}</div>`;
 
-  const facts = [m.type === "tv" ? "Serie" : "Film", m.seasons && `${m.seasons} Staffel${m.seasons > 1 ? "n" : ""}`,
+  const facts = [kind(m.type, m.anime), m.seasons && `${m.seasons} Staffel${m.seasons > 1 ? "n" : ""}`,
     m.runtime && `${m.runtime} Min.`, ...(m.genres || []), m.rating && `★ ${String(m.rating).replace(".", ",")}`].filter(Boolean).join(" · ");
   const prov = provRow("Im Abo", m.flatrate) + provRow("Gratis", m.free) + provRow("Leihen", m.rent) + provRow("Kaufen", m.buy);
   return `<div class="film">

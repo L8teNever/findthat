@@ -1,4 +1,4 @@
-"""Film-/Serien-Erkennung: Kommentare + Standbilder -> Claude Code (Abo-Login) -> TMDB."""
+"""Film-/Serien-/Anime-Erkennung: Kommentare + Standbilder -> Claude Code (Abo-Login) -> TMDB."""
 
 import asyncio
 import json
@@ -26,12 +26,15 @@ DONE_STATES = {"ok", "kein_film", "nicht_gefunden"}
 PROMPT = """Du bekommst einen TikTok-Clip: Beschreibung, die beliebtesten Kommentare und {n} Standbilder
 (frame1.jpg bis frame{n}.jpg im aktuellen Ordner).
 
-Aufgabe: Finde heraus, aus welchem Film oder welcher Serie der Clip stammt.
-- In den Kommentaren steht oft die Antwort, z. B. als Antwort auf "Filmname?" oder "wie heißt der Film".
-  Kommentare mit vielen Likes sind meist zuverlässiger.
+Aufgabe: Finde heraus, aus welchem Film, welcher Serie oder welchem Anime der Clip stammt.
+- In den Kommentaren steht oft die Antwort, z. B. als Antwort auf "Filmname?", "wie heißt der Film",
+  "anime name?" oder "sauce?". Kommentare mit vielen Likes sind meist zuverlässiger.
+- Anime: Erkenne den Zeichenstil. Kommentare nennen Anime oft englisch, japanisch (Romaji) oder abgekürzt
+  (z. B. "AOT", "JJK", "MHA") – löse Abkürzungen auf. Bei Anime-Edits/AMVs mit mehreren Anime nimm den,
+  der in den Bildern am meisten vorkommt.
 - Schau dir ALLE Standbilder mit dem Read-Tool an und prüfe, ob sie zum Kandidaten passen
   (Schauspieler, Szene, Bildstil, Untertitel, Logos, Abspann).
-- Ist der Clip gar kein Ausschnitt aus Film oder Serie (Gaming, Vlog, Meme ohne Filmbezug), sag das.
+- Ist der Clip gar kein Ausschnitt aus Film, Serie oder Anime (Gaming, Vlog, Meme ohne Bezug), sag das.
 
 Beschreibung: {title}
 Autor: @{author}
@@ -40,7 +43,8 @@ Kommentare (Likes in Klammern, Antworten eingerückt):
 {comments}
 
 Antworte am Ende NUR mit diesem JSON, ohne weiteren Text:
-{{"is_media": true/false, "title": "deutscher oder bekannter Titel", "original_title": "Originaltitel",
+{{"is_media": true/false, "is_anime": true/false, "title": "deutscher oder bekannter Titel",
+"original_title": "Originaltitel (bei Anime Romaji)", "alt_titles": ["englischer Titel", "weitere Namen"],
 "year": 2014, "type": "movie" oder "tv", "season": null, "episode": null,
 "confidence": "hoch"/"mittel"/"niedrig", "frames_match": true/false/null,
 "reason": "1-2 Sätze auf Deutsch, woher du es weißt"}}"""
@@ -156,7 +160,12 @@ async def tmdb_lookup(session: aiohttp.ClientSession, guess: dict, key: str, reg
     kind = guess.get("type") if guess.get("type") in ("movie", "tv") else None
     year = guess.get("year")
     hit = None
-    for query in dict.fromkeys(filter(None, [guess.get("original_title"), guess.get("title")])):
+    anime = bool(guess.get("is_anime"))
+    alts = guess.get("alt_titles") if isinstance(guess.get("alt_titles"), list) else []
+    queries = [guess.get("original_title"), guess.get("title"), *alts]
+    if anime:  # TMDB kennt Anime meist unter dem englischen Titel
+        queries = [guess.get("title"), *alts, guess.get("original_title")]
+    for query in dict.fromkeys(q.strip() for q in queries if isinstance(q, str) and q.strip()):
         if kind:
             params = {"query": query, "language": "de-DE"}
             if year:
@@ -172,6 +181,9 @@ async def tmdb_lookup(session: aiohttp.ClientSession, guess: dict, key: str, reg
                        if r.get("media_type") in ("movie", "tv")]
         if results:
             hit = results[0]
+            if anime:  # japanische Animation bevorzugen, nicht gleichnamige Realverfilmungen
+                hit = next((r for r in results if r.get("original_language") == "ja"
+                            and 16 in (r.get("genre_ids") or [])), hit)
             break
     if not hit:
         return None
@@ -194,6 +206,8 @@ async def tmdb_lookup(session: aiohttp.ClientSession, guess: dict, key: str, reg
         "overview": (d.get("overview") or "").strip(),
         "poster": TMDB_IMG + "w342" + d["poster_path"] if d.get("poster_path") else "",
         "rating": round(d.get("vote_average") or 0, 1),
+        "anime": anime or (d.get("original_language") == "ja"
+                           and any(g.get("id") == 16 for g in d.get("genres") or [])),
         "genres": [g["name"] for g in d.get("genres") or []][:3],
         "seasons": d.get("number_of_seasons"),
         "runtime": d.get("runtime"),
