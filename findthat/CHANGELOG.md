@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.13.3
+- Die Seite wird nicht mehr vom Browser zwischengespeichert. Nach einem Update zeigt jedes Gerät sofort die neue Version (vorher hing z. B. noch der alte grüne Haken in den Kacheln).
+
 ## 0.13.2
 - Während der Erkennung öffnet sich statt des kleinen Fensters die große Detailseite: TikTok-Bild mit Scan-Animation und den einzelnen Schritten (Video laden, Claude, Datenbanken, Streaming) mit Haken. Ist der Titel gefunden, wechselt die Seite direkt zum Ergebnis.
 

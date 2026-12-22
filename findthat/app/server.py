@@ -597,7 +597,7 @@ class App:
 
     # ---------- HTTP ----------
     async def index(self, _: web.Request) -> web.Response:
-        return web.FileResponse(STATIC_DIR / "index.html")
+        return web.FileResponse(STATIC_DIR / "index.html", headers={"Cache-Control": "no-cache"})
 
     @staticmethod
     def request_user(request: web.Request) -> tuple[str, str]:
