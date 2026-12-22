@@ -1070,7 +1070,43 @@ function embedInHa() {
     document.documentElement.style.setProperty("--sab", ins.bottom || "0px");
   });
   window.parent.postMessage({ type: "home-assistant/subscribe-properties", handleSafeArea: true }, "*");
+  [0, 300, 1000, 3000].forEach((t) => setTimeout(hideForeignHeaders, t));
+  window.addEventListener("resize", () => setTimeout(hideForeignHeaders, 200));
   window.addEventListener("pagehide", () => window.parent.postMessage({ type: "home-assistant/unsubscribe-properties" }, "*"));
+}
+// Manche Themes/Plugins setzen (auch am PC) eine eigene Titelleiste mit dem Add-on-Namen über
+// das iframe. Wir suchen Geschwister oberhalb des iframes (auch über Shadow-Grenzen) und blenden sie aus.
+function textOf(el) {
+  let t = el.textContent || "";
+  try { if (el.shadowRoot) t += " " + el.shadowRoot.textContent; } catch (e) { /* egal */ }
+  return t;
+}
+function hideForeignHeaders() {
+  let fe = null;
+  try { fe = window.frameElement; } catch (e) { return; }
+  if (!fe) return;
+  try {
+    const before = fe.getBoundingClientRect();
+    if (before.top < 8) return;
+    let node = fe, hidden = false;
+    for (let lvl = 0; node && lvl < 10; lvl++) {
+      for (let sib = node.previousElementSibling; sib; sib = sib.previousElementSibling) {
+        if (/^(STYLE|SCRIPT|LINK|TEMPLATE)$/.test(sib.tagName)) continue;
+        const r = sib.getBoundingClientRect();
+        if (r.height > 0 && r.height < 160 && r.bottom <= before.top + 4 && r.right > before.left + 20
+            && /findthat/i.test(textOf(sib))) {
+          sib.style.setProperty("display", "none", "important");
+          hidden = true;
+        }
+      }
+      node = node.parentElement || node.getRootNode?.().host || null;
+    }
+    if (!hidden) return;
+    const after = fe.getBoundingClientRect();
+    const gained = before.top - after.top;
+    const winH = fe.ownerDocument.defaultView.innerHeight;
+    if (gained > 0 && after.bottom < winH - 2) fe.style.setProperty("height", `calc(100% + ${Math.round(gained)}px)`, "important");
+  } catch (e) { /* anderes Origin */ }
 }
 document.querySelectorAll(".menubtn").forEach((b) => {
   b.innerHTML = svg("menu");

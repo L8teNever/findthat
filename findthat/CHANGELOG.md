@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.2
+- Am PC wurde über FindThat noch eine zweite Titelleiste (vom Theme) angezeigt. Die wird jetzt erkannt und ausgeblendet.
+
 ## 0.9.1
 - Am Handy kein blauer Markier-Kasten mehr beim Antippen von Karten, Knöpfen und Logos.
 
