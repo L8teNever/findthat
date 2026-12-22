@@ -24,17 +24,13 @@ TMDB_IMG = "https://image.tmdb.org/t/p/"
 
 DONE_STATES = {"ok", "kein_film", "nicht_gefunden"}
 
-PROMPT = """Du bekommst einen TikTok-Clip: Beschreibung, die beliebtesten Kommentare und {n} Standbilder
-(frame1.jpg bis frame{n}.jpg im aktuellen Ordner).
-
-Aufgabe: Finde heraus, aus welchem Film, welcher Serie oder welchem Anime der Clip stammt.
-- In den Kommentaren steht oft die Antwort, z. B. als Antwort auf "Filmname?", "wie heißt der Film",
+HINTS = """- In den Kommentaren steht oft die Antwort, z. B. als Antwort auf "Filmname?", "wie heißt der Film",
   "anime name?" oder "sauce?". Kommentare mit vielen Likes sind meist zuverlässiger.
-- Anime: Erkenne den Zeichenstil. Kommentare nennen Anime oft englisch, japanisch (Romaji) oder abgekürzt
+- Die Untertitel sind das, was im Clip gesprochen wird (automatisch erkannt, kann Fehler haben). Namen von
+  Figuren, Orten oder Sätze, die du kennst, verraten oft den Titel.
+- Anime: Kommentare nennen Anime oft englisch, japanisch (Romaji) oder abgekürzt
   (z. B. "AOT", "JJK", "MHA") – löse Abkürzungen auf. Bei Anime-Edits/AMVs mit mehreren Anime nimm den,
-  der in den Bildern am meisten vorkommt.
-- Schau dir ALLE Standbilder mit dem Read-Tool an und prüfe, ob sie zum Kandidaten passen
-  (Schauspieler, Szene, Bildstil, Untertitel, Logos, Abspann).
+  der am meisten vorkommt.
 - Hashtags in der Beschreibung nennen oft den Titel, zusammengeschrieben: #goodbyelara = "Goodbye Lara",
   #fyp, #viral, #edit, #movie usw. zählen nicht. Trenne solche Hashtags in Wörter.
 - Nennen mehrere Kommentare oder ein Hashtag denselben Titel, ist DAS die Antwort – auch wenn du den Titel
@@ -45,15 +41,42 @@ Aufgabe: Finde heraus, aus welchem Film, welcher Serie oder welchem Anime der Cl
 Beschreibung: {title}
 Autor: @{author}
 
+Untertitel (gesprochener Text):
+{subs}
+
 Kommentare (Likes in Klammern, Antworten eingerückt):
 {comments}
+"""
 
-Antworte am Ende NUR mit diesem JSON, ohne weiteren Text:
-{{"is_media": true/false, "is_anime": true/false, "title": "deutscher oder bekannter Titel",
+JSON_SPEC = """{{"is_media": true/false, "is_anime": true/false, "title": "deutscher oder bekannter Titel",
 "original_title": "Originaltitel (bei Anime Romaji)", "alt_titles": ["englischer Titel", "weitere Namen"],
 "year": 2014, "type": "movie" oder "tv", "season": null, "episode": null,
-"confidence": "hoch"/"mittel"/"niedrig", "frames_match": true/false/null,
+"confidence": "hoch"/"mittel"/"niedrig", "frames_match": {fm}, "need_images": {ni},
 "reason": "1-2 Sätze auf Deutsch, woher du es weißt"}}"""
+
+# Runde 1: nur Text (geht schnell, das Video lädt nebenher)
+PROMPT_TEXT = """Du bekommst einen TikTok-Clip als Text: Beschreibung, Untertitel und die beliebtesten Kommentare.
+Bilder bekommst du in dieser Runde NICHT. Benutze keine Tools.
+
+Aufgabe: Finde heraus, aus welchem Film, welcher Serie oder welchem Anime der Clip stammt.
+""" + HINTS + """
+Setze "need_images": true, wenn du dir nicht sicher bist und die Bilder aus dem Video brauchst – z. B. wenn
+Kommentare und Untertitel keinen klaren Titel nennen, sich widersprechen oder du nur rätst. Dann bekommst du
+die Bilder in einer zweiten Runde. "need_images": false nur, wenn der Titel eindeutig im Text steht.
+
+Antworte NUR mit diesem JSON, ohne weiteren Text:
+""" + JSON_SPEC.format(fm="null", ni="true/false")
+
+# Runde 2: Text + Collage aus den Standbildern
+PROMPT_IMAGES = """Du bekommst einen TikTok-Clip: Beschreibung, Untertitel, die beliebtesten Kommentare und eine
+Collage aus {n} Standbildern (collage.jpg im aktuellen Ordner, Reihenfolge links oben nach rechts unten).
+
+Aufgabe: Finde heraus, aus welchem Film, welcher Serie oder welchem Anime der Clip stammt.
+- Öffne collage.jpg EINMAL mit dem Read-Tool und prüfe, ob die Bilder zum Kandidaten passen
+  (Schauspieler, Szene, Bildstil, eingeblendeter Text, Logos, Abspann). Anime erkennst du am Zeichenstil.
+""" + HINTS + """{first}
+Antworte am Ende NUR mit diesem JSON, ohne weiteren Text:
+""" + JSON_SPEC.format(fm="true/false/null", ni="false")
 
 
 def claude_logged_in() -> bool:
@@ -92,8 +115,48 @@ async def run(*cmd: str, cwd: Path | None = None, timeout: int = 180, env: dict 
     return proc.returncode, out.decode("utf-8", "ignore"), err.decode("utf-8", "ignore")
 
 
+def vtt_text(raw: str, limit: int = 4000) -> str:
+    """WebVTT -> reiner Text, doppelte Zeilen raus."""
+    out: list[str] = []
+    for line in raw.splitlines():
+        line = re.sub(r"<[^>]+>", "", line).strip()
+        if (not line or line == "WEBVTT" or "-->" in line or line.isdigit()
+                or re.match(r"^(NOTE|STYLE|Kind:|Language:)", line)):
+            continue
+        if not out or out[-1] != line:
+            out.append(line)
+    return "\n".join(out)[:limit]
+
+
+def _sub_rank(path: Path) -> tuple[int, str]:
+    lang = path.name.split(".")[-2].lower() if path.name.count(".") >= 2 else ""
+    return (0 if lang.startswith(("de", "deu")) else 1 if lang.startswith(("en", "eng")) else 2, path.name)
+
+
+async def fetch_subtitles(item: dict) -> str:
+    """Untertitel (eigene und automatische) ohne Video laden – dauert ca. 2 s."""
+    target = Path(f"/tmp/findthat_subs_{item['id']}")
+    shutil.rmtree(target, ignore_errors=True)
+    target.mkdir(parents=True)
+    try:
+        await run("yt-dlp", "-q", "--no-warnings", "--no-playlist", "--skip-download",
+                  "--write-subs", "--write-auto-subs", "--sub-langs", "all", "--sub-format", "vtt/best",
+                  "-o", str(target / "s.%(ext)s"), item.get("final_url") or item["url"], timeout=40)
+        files = sorted(target.glob("s.*"), key=_sub_rank)
+        for f in files:
+            text = vtt_text(f.read_text("utf-8", "ignore"))
+            if text:
+                return text
+        return ""
+    except Exception as e:  # noqa: BLE001 – ohne Untertitel geht es auch
+        log.info("Keine Untertitel für %s: %s", item["url"], e)
+        return ""
+    finally:
+        shutil.rmtree(target, ignore_errors=True)
+
+
 async def extract_frames(item: dict) -> list[Path]:
-    """Video mit yt-dlp laden und gleichmäßig verteilt Standbilder ziehen."""
+    """Video mit yt-dlp laden (480p reicht), Standbilder parallel ziehen und zu einer Collage kleben."""
     target = FRAMES_DIR / item["id"]
     if target.exists():
         shutil.rmtree(target)
@@ -101,34 +164,58 @@ async def extract_frames(item: dict) -> list[Path]:
     video = Path(f"/tmp/findthat_{item['id']}.mp4")
     try:
         code, _, err = await run("yt-dlp", "-q", "--no-warnings", "--no-playlist",
-                                 "-f", "best[height<=720][ext=mp4]/best[ext=mp4]/best",
+                                 "-f", "best[height<=480][ext=mp4]/best[height<=720][ext=mp4]/best[ext=mp4]/best",
                                  "-o", str(video), item.get("final_url") or item["url"], timeout=180)
         if code != 0 or not video.exists():
             raise RuntimeError(f"Video-Download fehlgeschlagen: {err.strip()[-200:]}")
         _, out, _ = await run("ffprobe", "-v", "error", "-show_entries", "format=duration",
                               "-of", "csv=p=0", str(video))
         duration = float(out.strip() or 0) or 10.0
-        frames = []
-        for n in range(FRAME_COUNT):
+
+        async def grab(n: int) -> Path | None:
             at = duration * (n + 0.5) / FRAME_COUNT
             path = target / f"frame{n + 1}.jpg"
             await run("ffmpeg", "-y", "-v", "error", "-ss", f"{at:.2f}", "-i", str(video),
-                      "-frames:v", "1", "-vf", "scale=720:-2", "-q:v", "4", str(path), timeout=60)
-            if path.exists():
-                frames.append(path)
+                      "-frames:v", "1", "-vf", "scale=480:-2", "-q:v", "4", str(path), timeout=60)
+            return path if path.exists() else None
+
+        frames = [f for f in await asyncio.gather(*(grab(n) for n in range(FRAME_COUNT))) if f]
+        if len(frames) == FRAME_COUNT:
+            await run("ffmpeg", "-y", "-v", "error", "-start_number", "1", "-i", str(target / "frame%d.jpg"),
+                      "-vf", "scale=320:-2,tile=3x2:padding=6:color=white", "-frames:v", "1", "-q:v", "4",
+                      str(target / "collage.jpg"), timeout=60)
         return frames
     finally:
-        for f in Path("/tmp").glob(f"findthat_{item['id']}*"):  # Video samt .part-Resten weg
+        for f in Path("/tmp").glob(f"findthat_{item['id']}.*"):  # Video samt .part-Resten weg
             f.unlink(missing_ok=True)
 
 
-async def ask_claude(item: dict, frames_dir: Path, model: str) -> dict:
-    prompt = PROMPT.format(n=FRAME_COUNT, title=item.get("title") or "-",
-                           author=item.get("author") or "-", comments=comments_text(item["id"]))
-    code, out, err = await run(
-        "claude", "-p", prompt, "--model", model or "haiku", "--output-format", "json",
-        "--allowedTools", "Read", "--max-turns", "20",
-        cwd=frames_dir, timeout=420, env=os.environ.copy())
+async def ask_claude(item: dict, workdir: Path, model: str, subs: str, first: dict | None = None,
+                     with_images: bool = True) -> dict:
+    fields = dict(title=item.get("title") or "-", author=item.get("author") or "-",
+                  comments=comments_text(item["id"]), subs=subs or "(keine Untertitel)")
+    if with_images:
+        hint = ""
+        if first and first.get("title"):
+            hint = (f"\nEin erster Blick nur auf den Text tippte auf: \"{first['title']}\" "
+                    f"(Sicherheit {first.get('confidence') or '?'}). Prüfe das an der Collage, übernimm es nicht blind.\n")
+        if not (workdir / "collage.jpg").exists():  # Collage fehlgeschlagen: Einzelbilder
+            hint += "\nHinweis: Statt collage.jpg gibt es nur die Einzelbilder frame1.jpg bis frame6.jpg.\n"
+        prompt = PROMPT_IMAGES.format(n=FRAME_COUNT, first=hint, **fields)
+        args = ["--allowedTools", "Read", "--max-turns", "12"]
+    else:
+        prompt = PROMPT_TEXT.format(**fields)
+        args = ["--disallowedTools", "Read,Bash,Write,Edit,Glob,Grep,WebFetch,WebSearch,Task", "--max-turns", "2"]
+    for attempt in range(2):  # Hängt Claude, einmal neu versuchen statt Minuten zu warten
+        try:
+            code, out, err = await run("claude", "-p", prompt, "--model", model or "haiku",
+                                       "--output-format", "json", *args,
+                                       cwd=workdir, timeout=90, env=os.environ.copy())
+            break
+        except RuntimeError:
+            if attempt:
+                raise RuntimeError("Claude hat zweimal länger als 90 s gebraucht")
+            log.warning("Claude hängt bei %s, neuer Versuch", item["url"])
     try:
         result = json.loads(out)
     except ValueError:
@@ -145,6 +232,11 @@ async def ask_claude(item: dict, frames_dir: Path, model: str) -> dict:
     if not m:
         raise RuntimeError(f"Claude hat kein JSON geliefert: {text[-200:]}")
     return json.loads(m.group(0))
+
+
+def text_is_enough(guess: dict) -> bool:
+    return bool(guess.get("is_media") and guess.get("title") and not guess.get("need_images")
+                and guess.get("confidence") == "hoch")
 
 
 # ---------- AniList: Anime-Datenbank (kostenlos, ohne Schlüssel) ----------
@@ -567,15 +659,58 @@ async def analyze(session: aiohttp.ClientSession, item: dict, options: dict, sav
     if not claude_logged_in():
         step("kein_login")
         return
+    model = options.get("claude_model") or "haiku"
+    video_task: asyncio.Task | None = None
     try:
-        step("läuft", "Video wird geladen …")
-        frames = await extract_frames(item)
-        lap("video")
-        item["frames"] = len(frames)
+        # Video + Standbilder laden nebenher, Claude liest solange schon Text
+        step("läuft", "Untertitel werden geladen …")
+        video_t0 = time.monotonic()
+        video_task = asyncio.create_task(extract_frames(item))
+        subs = await fetch_subtitles(item)
+        item["subtitles"] = bool(subs)
+        lap("untertitel")
         item["analysis_time"] = time.time()
-        step("läuft", "Claude schaut Kommentare und Bilder durch …")
-        guess = await ask_claude(item, FRAMES_DIR / item["id"], options.get("claude_model") or "haiku")
+        step("läuft", "Claude liest Kommentare und Untertitel …")
+        textdir = Path(f"/tmp/findthat_txt_{item['id']}")
+        textdir.mkdir(parents=True, exist_ok=True)
+        try:
+            guess = await ask_claude(item, textdir, model, subs, with_images=False)
+        except PermissionError:
+            raise
+        except Exception as e:  # noqa: BLE001 – dann eben direkt mit Bildern
+            log.info("Text-Runde fehlgeschlagen (%s), nehme Bilder", e)
+            guess = {}
+        finally:
+            shutil.rmtree(textdir, ignore_errors=True)
         lap("claude")
+        if text_is_enough(guess):
+            guess["mode"] = "text"
+            # Bilder für die Detailseite trotzdem fertig machen, ohne auf sie zu warten
+            def frames_done(t: asyncio.Task) -> None:
+                if not t.cancelled() and not t.exception():
+                    item["frames"] = len(t.result())
+                    save()
+            video_task.add_done_callback(frames_done)
+        else:
+            if not video_task.done():
+                step("läuft", "Claude wartet auf die Bilder aus dem Video …")
+            try:
+                frames = await video_task
+            except Exception as e:  # noqa: BLE001
+                if not (guess.get("is_media") and guess.get("title")):
+                    raise
+                log.warning("Video fehlgeschlagen (%s), nehme die Text-Antwort", e)
+                frames = []
+            timings["video"] = round(time.monotonic() - video_t0, 1)
+            mark[0] = time.monotonic()
+            item["frames"] = len(frames)
+            if frames:
+                step("läuft", "Claude schaut sich die Bilder an …")
+                guess = await ask_claude(item, FRAMES_DIR / item["id"], model, subs, first=guess)
+                lap("claude_bilder")
+                guess["mode"] = "bilder"
+            else:
+                guess["mode"] = "text"
         item["analysis"] = guess
         if not guess.get("is_media") or not guess.get("title"):
             item["media"] = None
@@ -595,10 +730,14 @@ async def analyze(session: aiohttp.ClientSession, item: dict, options: dict, sav
         step("ok" if item["media"] else "nicht_gefunden")
         log.info("Erkannt: %s -> %s", item["url"], guess.get("title"))
     except PermissionError as e:
+        if video_task and not video_task.done():
+            video_task.cancel()
         log.warning("Claude nicht angemeldet: %s", e)
         item["analysis_login"] = login_stamp()
         step("kein_login")
     except Exception as e:  # noqa: BLE001
+        if video_task and not video_task.done():
+            video_task.cancel()
         lap("abbruch")
         log.warning("Erkennung fehlgeschlagen für %s: %s", item["url"], e)
         step("fehler", str(e)[:300])

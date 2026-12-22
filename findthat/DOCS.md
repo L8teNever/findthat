@@ -33,7 +33,7 @@ Eine Automation brauchst du nicht. Das Add-on hört selbst auf das Event `mobile
 Ob Claude angemeldet ist, wie viel gespeichert ist und wie schnell erkannt wird, steht beim Start im Protokoll (Einstellungen → Apps → FindThat → Protokoll).
 
 Der Login liegt in `/data` und bleibt bei Neustarts und Updates erhalten. Die Erkennung läuft über dein Claude-Abo, nicht über API-Kosten.
-Nach jedem geteilten Video lädt FindThat das Video, zieht 6 Standbilder heraus und lässt Claude Kommentare und Bilder abgleichen.
+Nach jedem geteilten Video holt FindThat zuerst die Untertitel (eigene oder automatische von TikTok, ca. 2 s). Claude bekommt dann nur Beschreibung, Kommentare und Untertitel. Ist der Titel damit eindeutig, ist die Erkennung fertig. Ist Claude unsicher, bekommt es eine Collage aus 6 Standbildern dazu. Das Video lädt dafür schon von Anfang an nebenher. Hängt Claude länger als 90 s, wird einmal neu gestartet.
 Ältere Einträge werden nach dem Login automatisch nachgeholt.
 
 ## Auf der Seite

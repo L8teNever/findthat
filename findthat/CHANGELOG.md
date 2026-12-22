@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.0
+- Schnellere Erkennung: Claude bekommt zuerst nur Beschreibung, Kommentare und die Untertitel des TikToks (was im Clip gesprochen wird). Steht der Titel eindeutig drin, ist es nach wenigen Sekunden fertig.
+- Ist Claude unsicher, schaut es sich danach die Bilder an. Das Video lädt dafür schon von Anfang an nebenher, in 480p statt 720p.
+- Die 6 Standbilder gehen als eine Collage an Claude statt als 6 einzelne Bilder.
+- Hängt Claude länger als 90 Sekunden, wird einmal neu gestartet statt minutenlang zu warten.
+- Detailseite: „Wie schnell?“ zeigt die neuen Schritte, unter „Warum das?“ steht, ob nur aus dem Text oder mit Bildern erkannt wurde.
+
 ## 0.13.3
 - Die Seite wird nicht mehr vom Browser zwischengespeichert. Nach einem Update zeigt jedes Gerät sofort die neue Version (vorher hing z. B. noch der alte grüne Haken in den Kacheln).
 
