@@ -165,7 +165,6 @@
   .tile .mini { align-items: center; }
   .tile .mini .mi { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; background: var(--pc); color: var(--pt, #fff); font-size: 9px; font-weight: 800; object-fit: cover; }
   .tile .mini .mi.own { outline: 2px solid #4caf50; outline-offset: 1px; }
-  .tile .mini .own-t { color: #4caf50; display: grid; } .tile .mini .own-t svg { width: 18px; height: 18px; }
   .svc { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 14px 8px; margin-top: 14px; }
   .svc button { border: 0; background: none; color: var(--text); font: inherit; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; padding: 0; position: relative; }
   .svc img { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; opacity: .45; filter: grayscale(.8); transition: .15s; }
@@ -422,7 +421,7 @@ function tile(i) {
     <div class="info" data-act="detail">
       <div class="kick ${v.kickDim ? "dim" : ""}">${esc(v.kick)}</div>
       <div class="ttl ${v.dim ? "dim" : ""}">${v.title}</div>
-      ${prov.length ? `<div class="mini">${g0[2] ? `<b class="own-t">${svg("check")}</b>` : ""}${prov.map((pv) => pvIcon(pv, "mi" + (owns(pv) ? " own" : ""))).join("")}</div>` : ""}
+      ${prov.length ? `<div class="mini">${prov.map((pv) => pvIcon(pv, "mi" + (owns(pv) ? " own" : ""))).join("")}</div>` : ""}
       <div class="who">${by}</div>
     </div>
     <div class="btns">
@@ -622,6 +621,7 @@ function provBase(name) {
 }
 function provKey(name) {
   const k = provBase(name).toLowerCase().replace(/\+/g, "plus").replace(/[^a-z0-9]/g, "");
+  if (k.startsWith("wow")) return "wow"; // WOW Fiction, WOW Serien, … sind alles WOW
   return ALIAS[k] || k;
 }
 let myServices = new Set();

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.4
+- Haken vor deinen Anbietern in der Übersicht entfernt, der grüne Rahmen reicht.
+- WOW Fiction, WOW Serien usw. werden mit WOW zusammengefasst.
+
 ## 0.11.3
 - Ausblenden fremder Titelleisten nur noch am PC, am Handy nicht mehr (konnte die Seite unten abschneiden).
 - Meldet die Seitenmaße einmal als `sensor.findthat_layout` (Fehlersuche).

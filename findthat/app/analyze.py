@@ -247,6 +247,8 @@ def provider_base(name: str) -> str:
 
 def provider_key(name: str) -> str:
     key = re.sub(r"[^a-z0-9]", "", provider_base(name).lower().replace("+", "plus"))
+    if key.startswith("wow"):  # WOW Fiction, WOW Serien, … sind alles WOW
+        return "wow"
     return {"rtlplusmax": "rtlplus", "rtlpluspremium": "rtlplus"}.get(key, key)
 
 
