@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import re
+import socket
 import time
 import unicodedata
 import uuid
@@ -22,11 +23,24 @@ OPTIONS_FILE = DATA_DIR / "options.json"
 STATIC_DIR = Path(__file__).parent / "static"
 PORT = int(os.environ.get("FINDTHAT_PORT", "8099"))
 
-SUPERVISOR_TOKEN = os.environ.get("SUPERVISOR_TOKEN", "")
+
+
+def container_env(name: str) -> str:
+    """s6-overlay gibt dem Hauptprozess nicht immer die Container-Umgebung mit."""
+    value = os.environ.get(name, "")
+    if not value:
+        try:
+            value = Path("/run/s6/container_environment", name).read_text().strip()
+        except OSError:
+            pass
+    return value
+
+
+SUPERVISOR_TOKEN = container_env("SUPERVISOR_TOKEN") or container_env("HASSIO_TOKEN")
 HA_WS = "ws://supervisor/core/websocket"
 HA_API = "http://supervisor/core/api"
 SUPERVISOR_API = "http://supervisor"
-ADDON_SLUG = os.environ.get("HOSTNAME", "findthat").replace("-", "_")
+ADDON_SLUG = socket.gethostname().replace("-", "_")
 
 UA = (
     "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 "

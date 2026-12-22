@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.1
+- Fix: Supervisor-Token wird jetzt gefunden, Teilen kommt an.
+
 ## 0.2.0
 - Nach dem Teilen öffnet sich die Home Assistant App (Android) direkt auf der FindThat-Seite (`open_app`).
 - „In Seitenleiste anzeigen“ wird automatisch eingeschaltet.
