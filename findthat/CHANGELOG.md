@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.13.2
+- Während der Erkennung öffnet sich statt des kleinen Fensters die große Detailseite: TikTok-Bild mit Scan-Animation und den einzelnen Schritten (Video laden, Claude, Datenbanken, Streaming) mit Haken. Ist der Titel gefunden, wechselt die Seite direkt zum Ergebnis.
+
 ## 0.13.1
 - Die Liste ist jetzt standardmäßig nach Datum sortiert, das Neueste steht oben. Wurde derselbe Titel mehrmals geteilt, steht er auch mehrmals da.
 - Im Filter-Menü lässt sich auf „Nach Kategorie“ umstellen (Anime, Serien, Filme). Dort steht jeder Titel nur einmal.
