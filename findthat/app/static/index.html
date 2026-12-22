@@ -169,6 +169,23 @@
     .bs-media { width: 100%; }
     .bs-info h2 { font-size: 30px; }
   }
+  /* Während der Erkennung: ganze Seite = Scan, nichts zum Scrollen, Größe passt sich dem Bildschirm an */
+  #detail.show.scanning { display: flex; flex-direction: column; overflow: hidden; }
+  #detail.scanning .src-out { display: none; }
+  #detail.scanning .d-body { flex: 1; min-height: 0; width: 100%; max-width: 1000px; box-sizing: border-box; display: flex; flex-direction: column;
+    padding-bottom: calc(var(--sab, 0px) + 16px); }
+  #detail.scanning #dFilm { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #detail.scanning .bigscan { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: clamp(10px, 2.2vh, 24px); margin-top: 4px; }
+  #detail.scanning .bs-stage { flex: 1; min-height: 110px; container-type: size; display: grid; place-items: center; }
+  #detail.scanning .bs-media { width: auto; height: min(100cqh, 100cqw * 16 / 9); margin: 0; }
+  #detail.scanning .bs-info { flex: none; }
+  #detail.scanning .bs-info h2 { font-size: clamp(18px, 3.2vh, 30px); margin: 4px 0 clamp(6px, 1.4vh, 12px); }
+  #detail.scanning .bs-steps { gap: clamp(5px, 1.2vh, 10px); margin-bottom: 0; }
+  @media (min-width: 760px) {
+    #detail.scanning .bigscan { flex-direction: row; align-items: stretch; gap: 40px; }
+    #detail.scanning .bs-stage { flex: 0 0 42%; }
+    #detail.scanning .bs-info { flex: 1; align-self: center; }
+  }
   .skel { height: 12px; border-radius: 6px; margin: 8px 0; background: linear-gradient(90deg, var(--btn) 25%, color-mix(in srgb, var(--btn) 60%, var(--text) 8%) 50%, var(--btn) 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; }
   @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
   .msg { padding: 16px; font-size: 13.5px; line-height: 1.5; }
@@ -890,13 +907,12 @@ function scanHtml(i) {
     return `<li class="${st}"><span class="dot">${n < at ? svg("check") : ""}</span>${n === at && step ? esc(step) : t}</li>`;
   }).join("");
   return `<div class="bigscan">
-    <div class="bs-media"><div class="bs-img" ${bg}></div><div class="bs-line"></div>
-      <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i></div>
+    <div class="bs-stage"><div class="bs-media"><div class="bs-img" ${bg}></div><div class="bs-line"></div>
+      <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i></div></div>
     <div class="bs-info">
       <div class="kicker">Wird erkannt</div>
       <h2>Film, Serie oder Anime wird gesucht <span class="bs-dots"><i></i><i></i><i></i></span></h2>
       <ol class="bs-steps">${list}</ol>
-      <div class="skel" style="width:70%"></div><div class="skel" style="width:90%"></div><div class="skel" style="width:55%"></div>
     </div></div>`;
 }
 
@@ -957,6 +973,8 @@ function updateFilm() {
     tmp.innerHTML = html;
     old.querySelector(".bs-steps").replaceWith(tmp.querySelector(".bs-steps"));
   } else box.innerHTML = html;
+  const scanning = html.startsWith('<div class="bigscan">'), d = $("detail");
+  if (scanning !== d.classList.contains("scanning")) { d.classList.toggle("scanning", scanning); d.scrollTop = 0; }
   $("dTitle").textContent = i.media?.title || (i.analysis_status === "ok" && i.analysis?.title) || P(i.platform).name;
 }
 

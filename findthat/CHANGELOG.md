@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.14.3
+- Die Scan-Ansicht während der Erkennung füllt jetzt genau den Bildschirm: nichts zum Scrollen, das Bild passt sich der Bildschirmgröße an. Die Karte „Original auf TikTok“ und die grauen Platzhalter-Balken sind dort weg.
+
 ## 0.14.2
 - Gehst du aus FindThat raus und wieder rein, öffnet sich ein Ergebnis, das du schon gesehen hast, nicht nochmal. Läuft die Erkennung noch, kommt die Scan-Ansicht weiterhin.
 
