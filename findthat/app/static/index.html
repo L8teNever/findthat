@@ -533,7 +533,7 @@ function tileView(i) {
   if ((a === "ok" || a === "nicht_gefunden") && g.title)
     return { img: thumbUrl(i), kick: kind(g.type, g.is_anime) + (g.year ? " · " + g.year : ""), title: esc(g.title) + (a === "nicht_gefunden" ? " <small>?</small>" : ""), cat: g.is_anime ? "anime" : g.type === "tv" ? "tv" : "movie" };
   if (!video) return { img: thumbUrl(i), kick: p.name, kickDim: true, title: esc(i.title || i.url), cat: "other" };
-  const why = { kein_film: "Kein Film erkannt", kein_login: "Claude nicht angemeldet", fehler: "Erkennung fehlgeschlagen" }[a] || "Noch nicht erkannt";
+  const why = { kein_film: "Kein Film erkannt", nicht_gefunden: "Titel nicht erkannt", kein_login: "Claude nicht angemeldet", fehler: "Erkennung fehlgeschlagen" }[a] || "Noch nicht erkannt";
   return { img: thumbUrl(i), kick: p.name, kickDim: true, title: why, dim: true, cat: "other" };
 }
 
@@ -925,6 +925,8 @@ function filmHtml(i) {
       <span class="facts">${esc(i.analysis_step)}</span><div class="actions">${retryBtn}</div></div></div>`;
   if (a === "kein_film") return `<div class="film"><div class="msg"><b>Kein Film, keine Serie und kein Anime.</b><br>
       <span class="facts">Warum, steht unter ⋮ oben rechts.</span></div></div>`;
+  if (a === "nicht_gefunden" && !g.title) return `<div class="film"><div class="msg"><b>Titel nicht erkannt.</b><br>
+      <span class="facts">${esc(g.reason || "Claude konnte keinen sicheren Titel finden.")}</span><div class="actions">${retryBtn}</div></div></div>`;
 
   if (!m) return `<div class="fhero"><div class="in"><div class="main">
       <div class="kicker">${a === "nicht_gefunden" ? "Nicht bei TMDB gefunden" : "Erkannt"}</div>
@@ -1003,6 +1005,9 @@ function freshHtml(i) {
     <span class="facts">${esc(i.analysis_step)}</span></div><div class="sh-acts">${close}${retryBtn}</div></div>`;
   if (a === "kein_film") return `<div class="sh-res"><div class="kicker">Gespeichert</div>
     <h2 style="font-size:20px">Kein Film, keine Serie und kein Anime</h2>
+    <div class="facts">${esc(g.reason || "")}</div><div class="sh-acts">${close}${details}</div></div>`;
+  if (a === "nicht_gefunden" && !g.title) return `<div class="sh-res"><div class="kicker">Gespeichert</div>
+    <h2 style="font-size:20px">Titel nicht erkannt</h2>
     <div class="facts">${esc(g.reason || "")}</div><div class="sh-acts">${close}${details}</div></div>`;
   if (!m) return `<div class="sh-res"><div class="kicker">${a === "nicht_gefunden" ? "Vermutlich" : "Erkannt"}</div>
     <h2>${esc(g.title || "?")} ${g.year ? `<span>(${g.year})</span>` : ""}</h2>

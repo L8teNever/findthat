@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.7
+- Erkennung: Findet Claude keinen Titel und antwortet „unbekannt“, wird danach nicht mehr in der Datenbank gesucht. Vorher wurde daraus z. B. die Serie „Täter unbekannt“.
+- Solche TikToks zeigen jetzt „Titel nicht erkannt“ mit Begründung und „Neu erkennen“ statt „Kein Film“.
+
 ## 0.14.6
 - Animes: Hat AniList den Anime gefunden, verwirren Hashtag-Titel (z. B. „Monster Strike“ bei „Mera×Death“) die Suche bei TMDB nicht mehr. Kennt TMDB den Anime noch nicht, wird der AniList-Eintrag genommen statt irgendeines anderen Animes.
 - Lange Titel wie „Reincarnation in the Game World Dankatsu“ findet AniList jetzt auch (Suche zusätzlich gekürzt, z. B. „Dankatsu“). „Dan-Katsu“ und „Dankatsu“ gelten als gleich.

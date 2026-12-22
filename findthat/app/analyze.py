@@ -37,6 +37,7 @@ HINTS = """- In den Kommentaren steht oft die Antwort, z. B. als Antwort auf "Fi
   nicht kennst (Kurzserien, Drama-Apps, neue Serien). Ersetze ihn nie durch einen anderen, bekannteren Titel.
 - "is_anime" nur, wenn es wirklich japanische Animation ist (Zeichentrickbild), nicht bei Realfilm.
 - Ist der Clip gar kein Ausschnitt aus Film, Serie oder Anime (Gaming, Vlog, Meme ohne Bezug), sag das.
+- Weißt du den Titel nicht, setze "title" auf null – nie "unbekannt", "unknown" oder Ähnliches.
 
 Beschreibung: {title}
 Autor: @{author}
@@ -238,7 +239,34 @@ async def ask_claude(item: dict, workdir: Path, model: str, subs: str, first: di
     m = re.search(r"\{.*\}", text, re.S)
     if not m:
         raise RuntimeError(f"Claude hat kein JSON geliefert: {text[-200:]}")
-    return json.loads(m.group(0))
+    return clean_guess(json.loads(m.group(0)))
+
+
+PLACEHOLDER_TITLES = {"unbekannt", "unknown", "unklar", "nicht erkannt", "nicht bekannt", "keine ahnung",
+                      "n a", "na", "none", "null", "kein titel", "ohne titel", "unknown title",
+                      "unbekannter titel", "unbekannter anime", "unbekannter film", "unbekannte serie",
+                      "unknown anime", "unknown movie", "unknown series", "tbd", "anime", "film", "serie"}
+
+
+def is_placeholder(title) -> bool:
+    """„unbekannt“ & Co. sind kein Titel – sonst findet TMDB z. B. „Täter unbekannt“."""
+    if not isinstance(title, str):
+        return True
+    t = re.sub(r"[^a-z0-9äöüß]+", " ", title.lower()).strip()
+    return not t or t in PLACEHOLDER_TITLES
+
+
+def clean_guess(guess: dict) -> dict:
+    if not isinstance(guess, dict):
+        return {}
+    for k in ("title", "original_title"):
+        if is_placeholder(guess.get(k)):
+            guess[k] = None
+    guess["alt_titles"] = [a for a in (guess.get("alt_titles") or []) if not is_placeholder(a)]
+    if not guess.get("title"):  # ohne Titel, aber mit Original-/Alternativnamen: den nehmen
+        guess["title"] = guess.get("original_title") or next(iter(guess["alt_titles"]), None)
+    guess["others"] = [o for o in (guess.get("others") or []) if isinstance(o, dict) and not is_placeholder(o.get("title"))]
+    return guess
 
 
 def text_is_enough(guess: dict) -> bool:
@@ -447,7 +475,7 @@ def _norm_title(t: str) -> str:
 def title_matches(query: str, result: dict) -> bool:
     """Passt der TMDB-Treffer vom Titel her zur Suche? Verhindert Zufallstreffer wie „Täter unbekannt“."""
     q = _norm_title(query)
-    if not q:
+    if not q or is_placeholder(query):
         return False
     for name in (result.get("title"), result.get("name"), result.get("original_title"), result.get("original_name")):
         # Haupttitel vor „:“ zählt auch („Demon Slayer“ = „Demon Slayer: Kimetsu no Yaiba“)
@@ -740,7 +768,8 @@ async def analyze(session: aiohttp.ClientSession, item: dict, options: dict, sav
         item["analysis"] = guess
         if not guess.get("is_media") or not guess.get("title"):
             item["media"] = None
-            step("kein_film")
+            # Film/Anime, aber kein Titel: „nicht gefunden“ statt „kein Film“
+            step("nicht_gefunden" if guess.get("is_media") else "kein_film")
             return
         key = (options.get("tmdb_api_key") or "").strip()
         step("läuft", "Suche bei AniList und TMDB …" if guess.get("is_anime") else "Suche bei TMDB …")
