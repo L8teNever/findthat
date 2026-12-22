@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.14.12
+- Kandidaten aus Kommentaren: Gleichnamige TMDB-Treffer kommen zuerst dazu („Robots“ 2023 stand erst auf Platz 4 hinter „Love, Death & Robots“).
+
 ## 0.14.11
 - Nennt ein Kommentar einen Titel, den Claude nicht kennt (z. B. „Robots“), schlägt FindThat ihn vor der Bild-Runde bei TMDB nach und gibt Claude die Handlung mit. Passt sie zum Clip, wird der Titel genommen, statt ihn als „zu allgemein“ zu verwerfen.
 

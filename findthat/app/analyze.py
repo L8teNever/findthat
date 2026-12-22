@@ -316,7 +316,10 @@ async def candidate_info(session: aiohttp.ClientSession, guess: dict, key: str) 
         except Exception as e:  # noqa: BLE001
             log.info("Kandidat %r nicht nachschlagbar: %s", q, e)
             return []
-        return [x for x in data.get("results") or [] if x.get("media_type") in ("movie", "tv")][:3]
+        res = [x for x in data.get("results") or [] if x.get("media_type") in ("movie", "tv")]
+        # Gleichnamige zuerst: „Robots“ (2023) steht bei TMDB erst hinter „Love, Death & Robots“
+        same = [x for x in res if _norm_title(x.get("title") or x.get("name") or "") == _norm_title(q)]
+        return (same[:4] + [x for x in res[:3] if x not in same])[:6]
 
     lines, done = [], set()
     for q, results in zip(queries[:4], await asyncio.gather(*(one(q) for q in queries[:4]))):
