@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1
+- Am Handy: schwebende Kopfzeile wie im Theme (abgerundet, Schatten, bleibt oben), die flache HA-Kopfzeile über der Seite wird ausgeblendet.
+- Eigener Menü-Knopf öffnet die HA-Seitenleiste, Safe-Area oben/unten wird beachtet.
+
 ## 0.6.0
 - Anime-Erkennung: Claude erkennt Anime (auch Abkürzungen wie AOT/JJK und Romaji-Titel), TMDB-Suche bevorzugt japanische Animation statt Realverfilmungen.
 - Anzeige als Anime-Serie / Anime-Film, Streaming-Anbieter wie Crunchyroll erscheinen automatisch.

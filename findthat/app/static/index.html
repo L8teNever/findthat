@@ -17,8 +17,15 @@
   html, body { margin: 0; background: var(--bg); color: var(--text); font-family: Roboto, "Noto Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
   svg { width: 24px; height: 24px; fill: currentColor; flex: none; }
 
-  .wrap { padding: 8px; }
-  .topbar { display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 0 8px 0 20px; background: var(--card); border-radius: var(--radius); margin-bottom: 8px; }
+  .wrap { padding: calc(var(--sat, 0px) + 8px) 8px 8px; }
+  /* schwebende Kopfzeile wie im Theme „Ida Schwebend“ */
+  .topbar { display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 0 8px 0 20px; background: var(--card); border-radius: var(--float-radius, 18px); margin-bottom: 8px; box-shadow: 0 6px 20px var(--float-shadow, rgba(0,0,0,.35)); }
+  #mainWrap { position: sticky; top: 0; z-index: 5; padding-bottom: 0; }
+  #mainWrap .topbar { margin-bottom: 0; }
+  .iconbtn.menubtn { display: none; }
+  body.ha-narrow .iconbtn.menubtn { display: grid; }
+  body { padding-bottom: var(--sab, 0px); }
+  body.ha-narrow .topbar { padding-left: 4px; }
   .topbar h1 { margin: 0; font-size: 20px; font-weight: 400; flex: 1; white-space: nowrap; }
   .topbar h1 small { color: var(--muted); font-size: 14px; margin-left: 8px; }
   .iconbtn { width: 48px; height: 48px; border: 0; border-radius: 50%; background: none; color: var(--text); display: grid; place-items: center; cursor: pointer; }
@@ -147,8 +154,9 @@
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="wrap" id="mainWrap">
   <div class="topbar" id="topbar">
+    <button class="iconbtn menubtn" title="Menü"></button>
     <h1>FindThat <small id="count"></small></h1>
     <input class="field" id="q" type="search" placeholder="Suchen …" autocomplete="off">
     <form id="addForm" style="display:contents"><input class="field" id="newUrl" type="url" placeholder="Link einfügen und Enter …"></form>
@@ -156,6 +164,8 @@
     <button class="iconbtn" id="searchBtn" title="Suchen"></button>
     <button class="iconbtn" id="termBtn" title="Terminal (Claude)"></button>
   </div>
+</div>
+<div class="wrap" style="padding-top:0">
   <div class="tabs" id="tabs">
     <button class="tab on" data-show="open">Offen</button>
     <button class="tab" data-show="done">Erledigt</button>
@@ -196,6 +206,7 @@ const MDI = {
   heart: "M12,21.35L10.55,20.03C5.4,15.36 2,12.27 2,8.5C2,5.41 4.42,3 7.5,3C9.24,3 10.91,3.81 12,4.83C13.09,3.81 14.76,3 16.5,3C19.58,3 22,5.41 22,8.5C22,12.27 18.6,15.36 13.45,20.03L12,21.35Z",
   comment: "M9,22A1,1 0 0,1 8,21V18H4A2,2 0 0,1 2,16V4C2,2.89 2.9,2 4,2H20A2,2 0 0,1 22,4V16A2,2 0 0,1 20,18H13.9L10.2,21.71C10,21.9 9.75,22 9.5,22V22H9Z",
   chat: "M20,2H4A2,2 0 0,0 2,4V22L6,18H20A2,2 0 0,0 22,16V4A2,2 0 0,0 20,2Z",
+  menu: "M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z",
   film: "M18,4L20,8H17L15,4H13L15,8H12L10,4H8L10,8H7L5,4H4A2,2 0 0,0 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V4H18Z",
   console: "M20,19V7H4V19H20M20,3A2,2 0 0,1 22,5V19A2,2 0 0,1 20,21H4A2,2 0 0,1 2,19V5C2,3.89 2.9,3 4,3H20M13,17V15H18V17H13M9.58,13L5.57,9H8.4L11.7,12.3C12.09,12.69 12.09,13.33 11.7,13.72L8.42,17H5.59L9.58,13Z",
   star: "M12,17.27L18.18,21L16.54,13.64L22,8.84L14.81,8.21L12,1.5L9.19,8.21L2,8.84L7.45,13.64L5.82,21L12,17.27Z",
@@ -241,6 +252,7 @@ function adoptTheme() {
       "--muted": v("--secondary-text-color"),
       "--primary": v("--primary-color"),
       "--radius": v("--ha-card-border-radius"),
+      "--float-shadow": v("--ida-schwebend-schatten"),
     };
     for (const [k, val] of Object.entries(map)) if (val) document.documentElement.style.setProperty(k, val);
   } catch (e) { /* außerhalb von HA geöffnet */ }
@@ -594,6 +606,41 @@ document.addEventListener("click", async (e) => {
     load();
   }
 });
+
+// ---------- Einbettung in Home Assistant (ha-panel-app) ----------
+// Am Handy zeigt HA über Add-on-Seiten eine eigene flache Kopfzeile. Die blenden wir aus und
+// nutzen unsere schwebende Leiste mit Menü-Knopf; HA schickt uns dafür narrow + Safe-Area.
+function embedInHa() {
+  if (window.parent === window) return;
+  let root = null;
+  const hasHeader = () => { try { return !!root?.querySelector?.(".header"); } catch (e) { return false; } };
+  try {
+    root = window.frameElement?.getRootNode();
+    if (root && root.host && !root.getElementById?.("findthat-float")) {
+      const st = document.createElement("style");
+      st.id = "findthat-float";
+      st.textContent = `.header { display: none !important; }
+        .header + iframe { height: 100% !important; padding-top: 0 !important; }`;
+      root.appendChild(st);
+    }
+    // Ältere HA-Versionen ohne properties-Nachricht: Menü-Knopf trotzdem zeigen
+    if (hasHeader()) document.body.classList.add("ha-narrow");
+  } catch (e) { /* anderes Origin */ }
+  window.addEventListener("message", (ev) => {
+    if (ev.source !== window.parent || ev.data?.type !== "home-assistant/properties") return;
+    document.body.classList.toggle("ha-narrow", !!ev.data.narrow || hasHeader());
+    const ins = ev.data.safeAreaInsets || {};
+    document.documentElement.style.setProperty("--sat", ins.top || "0px");
+    document.documentElement.style.setProperty("--sab", ins.bottom || "0px");
+  });
+  window.parent.postMessage({ type: "home-assistant/subscribe-properties", handleSafeArea: true }, "*");
+  window.addEventListener("pagehide", () => window.parent.postMessage({ type: "home-assistant/unsubscribe-properties" }, "*"));
+}
+document.querySelectorAll(".menubtn").forEach((b) => {
+  b.innerHTML = svg("menu");
+  b.onclick = () => window.parent.postMessage({ type: "home-assistant/toggle-menu" }, "*");
+});
+embedInHa();
 
 adoptTheme();
 loadStatus();
