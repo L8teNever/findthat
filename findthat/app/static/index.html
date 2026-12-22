@@ -191,6 +191,22 @@
   .src .pic svg { width: 20px; height: 20px; fill: currentColor; }
   .src .t { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .src > div { min-width: 0; flex: 1; }
+  .fside, .src-side { display: none; }
+  /* PC: Cover groß links, rechts Titel, Streaming und Inhalt */
+  @media (min-width: 900px) {
+    .d-body:has(.flay) { max-width: 1180px; padding: 8px 32px 48px; }
+    .d-body:has(.flay) .src-out { display: none; }
+    .flay { display: grid; grid-template-columns: minmax(240px, 320px) 1fr; gap: 28px; align-items: start; }
+    .fside { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 12px; }
+    .fside .bigposter { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 16px; box-shadow: 0 18px 50px rgba(0,0,0,.5); background: var(--btn); animation: fadeUp .35s ease; }
+    .fside .src { display: flex; margin-top: 0; }
+    .fmain { min-width: 0; }
+    .flay .fhero img.poster { display: none; }
+    .flay .fhero .in { padding: 26px 28px; min-height: 150px; }
+    .flay .fhero h2 { font-size: 34px; }
+    .flay .fsec { margin-top: 14px; padding: 20px 22px; }
+    .flay .fsec .ov { font-size: 15px; line-height: 1.65; }
+  }
   @media (max-width: 500px) {
     .fhero .in { flex-direction: column; align-items: center; text-align: center; }
     .fhero img.poster { width: 150px; }
@@ -541,12 +557,25 @@ $("list").addEventListener("click", async (e) => {
 // ---------- Detailansicht ----------
 let detailId = null;
 
+// Link zum Original-Video (am PC links unter dem Cover, am Handy unten)
+function srcHtml(i, where) {
+  const p = P(i.platform), link = esc(i.final_url || i.url);
+  const style = `--c:${p.color};--c-bg:${thumbUrl(i) ? `url('${thumbUrl(i)}')` : `color-mix(in srgb, ${p.color} 20%, transparent)`}`;
+  return `<a class="src src-${where}" href="${link}" target="_blank" rel="noopener">
+      <span class="pic" style="${style}">${thumbUrl(i) ? "" : svg(p.icon)}</span>
+      <div>
+        <div class="t">Original auf ${p.name} ansehen</div>
+        <div class="sub">${["geteilt " + when(i.time), (i.user || i.device) && "von " + esc(i.user || i.device)].filter(Boolean).join(" ")}</div>
+      </div>
+      <span class="iconbtn" style="width:36px;height:36px">${svg("open")}</span>
+    </a>`;
+}
+
 async function openDetail(id) {
   detailId = id;
   const i = items.find((x) => x.id === id);
   if (!i) return;
-  const p = P(i.platform), link = esc(i.final_url || i.url);
-  const style = `--c:${p.color};--c-bg:${thumbUrl(i) ? `url('${thumbUrl(i)}')` : `color-mix(in srgb, ${p.color} 20%, transparent)`}`;
+  const p = P(i.platform);
   const d = $("detail");
   d.innerHTML = `<div class="wrap"><div class="topbar" style="padding-left:4px">
       <button class="iconbtn" id="dBack" title="Zurück">${svg("back")}</button>
@@ -555,14 +584,7 @@ async function openDetail(id) {
     </div></div>
     <div class="d-body">
       <div id="dFilm"></div>
-      <a class="src" href="${link}" target="_blank" rel="noopener">
-        <span class="pic" style="${style}">${thumbUrl(i) ? "" : svg(p.icon)}</span>
-        <div>
-          <div class="t">Original auf ${p.name} ansehen</div>
-          <div class="sub">${["geteilt " + when(i.time), (i.user || i.device) && "von " + esc(i.user || i.device)].filter(Boolean).join(" ")}</div>
-        </div>
-        <span class="iconbtn" style="width:36px;height:36px">${svg("open")}</span>
-      </a>
+      ${srcHtml(i, "out")}
     </div>`;
   d.classList.add("show");
   document.body.classList.add("detail-open");
@@ -734,7 +756,13 @@ function filmHtml(i) {
       ${!status.tmdb ? `<div class="facts" style="margin-top:8px">Trag in den Add-on-Optionen einen TMDB-Schlüssel ein, dann gibt es Cover und Streaming-Infos.</div>` : ""}
     </div></div></div>`;
 
-  return `<div class="fhero">
+  return `<div class="flay">
+    <aside class="fside">
+      ${m.poster ? `<img class="bigposter" src="${esc(m.poster)}" alt="" onerror="this.remove()">` : ""}
+      ${srcHtml(i, "side")}
+    </aside>
+    <div class="fmain">
+    <div class="fhero">
       ${m.poster ? `<div class="bgblur" style="background-image:url('${esc(m.poster)}')"></div>` : ""}
       <div class="in">
         ${m.poster ? `<img class="poster" src="${esc(m.poster)}" alt="" onerror="this.remove()">` : ""}
@@ -746,7 +774,8 @@ function filmHtml(i) {
       </div>
     </div>
     <div class="fsec"><h4>Wo streamen?</h4>${provHtml(m)}</div>
-    ${m.overview ? `<div class="fsec"><h4>Worum geht's?</h4><div class="ov">${esc(m.overview)}</div></div>` : ""}`;
+    ${m.overview ? `<div class="fsec"><h4>Worum geht's?</h4><div class="ov">${esc(m.overview)}</div></div>` : ""}
+    </div></div>`;
 }
 
 let filmSig = "";

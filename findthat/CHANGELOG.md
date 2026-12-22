@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.12.3
+- Detailseite am PC zweispaltig: links großes Cover mit Link zum Original-Video, rechts Titel, „Wo streamen?“ und „Worum geht's?“. Am Handy bleibt alles wie bisher.
+
 ## 0.12.2
 - Anime werden zusätzlich bei AniList gesucht (kostenlos, ohne Schlüssel). AniList kennt alle Namen (Romaji, englisch, Abkürzungen), damit findet auch TMDB den richtigen Eintrag. Kennt TMDB den Anime nicht, kommen Cover und Infos von AniList, Streaming-Anbieter dann über JustWatch.
 - Überschrift „In deinen Abos“ entfernt, der grüne Rahmen reicht.
