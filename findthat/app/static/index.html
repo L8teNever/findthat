@@ -147,6 +147,70 @@
   .banner svg { width: 22px; height: 22px; fill: var(--primary); flex: none; }
   .banner div { flex: 1; }
 
+  /* eigene Anbieter-Icons */
+  .pvs { display: flex; flex-wrap: wrap; gap: 12px 10px; }
+  .pv { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 64px; text-decoration: none; color: var(--text); }
+  .pv-ic { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; background: var(--pc); color: var(--pt, #fff); font-weight: 800; font-size: 17px; letter-spacing: -.02em; box-shadow: 0 4px 14px color-mix(in srgb, var(--pc) 40%, transparent); transition: transform .15s; }
+  .pv-ic.sm { font-size: 12px; } .pv-ic.xs { font-size: 10px; }
+  .pv:active .pv-ic { transform: scale(.92); }
+  .pv-n { font-size: 11px; color: var(--muted); text-align: center; line-height: 1.2; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pv-grp { margin-top: 14px; }
+  .pv-grp:first-child { margin-top: 0; }
+  .pv-lbl { font-size: 12px; color: var(--muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+
+  /* Detail: großer Film-Kopf */
+  .fhero { position: relative; overflow: hidden; border-radius: var(--radius); background: var(--card); border: 1px solid var(--border); animation: fadeUp .35s ease; }
+  .fhero .bgblur { position: absolute; inset: -40px; background: center / cover no-repeat; filter: blur(40px) saturate(1.5); opacity: .35; pointer-events: none; }
+  .fhero .in { position: relative; display: flex; gap: 18px; padding: 18px; align-items: flex-end; }
+  .fhero img.poster { width: 132px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 12px; flex: none; box-shadow: 0 10px 30px rgba(0,0,0,.45); background: var(--btn); }
+  .fhero .kicker { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--primary); font-weight: 600; }
+  .fhero h2 { margin: 4px 0 6px; font-size: 26px; font-weight: 600; line-height: 1.15; word-break: break-word; }
+  .fhero h2 span { color: var(--muted); font-weight: 400; font-size: 20px; }
+  .fsec { margin-top: 10px; padding: 16px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); }
+  .fsec h4 { margin: 0 0 12px; font-size: 15px; font-weight: 500; }
+  .fsec .ov { font-size: 14px; line-height: 1.55; }
+  .src { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 10px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); text-decoration: none; color: var(--text); }
+  .src .pic { width: 44px; height: 58px; border-radius: 8px; flex: none; background: var(--c-bg) center / cover no-repeat; display: grid; place-items: center; color: var(--c); }
+  .src .pic svg { width: 20px; height: 20px; fill: currentColor; }
+  .src .t { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .src > div { min-width: 0; flex: 1; }
+  @media (max-width: 500px) {
+    .fhero .in { flex-direction: column; align-items: center; text-align: center; }
+    .fhero img.poster { width: 150px; }
+  }
+
+  /* Bottom-Sheet (Handy-Menü von unten) */
+  #sheet { display: none; position: fixed; inset: 0; z-index: 30; }
+  #sheet.show { display: block; }
+  #sheet .sh-back { position: absolute; inset: 0; background: rgba(0,0,0,.5); opacity: 0; transition: opacity .3s; }
+  #sheet.open .sh-back { opacity: 1; }
+  #sheet .sh-card { position: absolute; left: 0; right: 0; bottom: 0; max-width: 560px; margin: 0 auto; max-height: 88vh; overflow-y: auto; background: var(--card); border-radius: 26px 26px 0 0; padding: 8px 20px calc(20px + var(--sab, 0px)); box-shadow: 0 -10px 40px rgba(0,0,0,.35); transform: translateY(100%); transition: transform .38s cubic-bezier(.2,.85,.25,1); touch-action: pan-y; }
+  #sheet.open .sh-card { transform: none; }
+  #sheet .sh-card.drag { transition: none; }
+  .sh-grab { width: 40px; height: 5px; border-radius: 3px; background: var(--border); margin: 0 auto 14px; }
+  .sh-load { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 10px 0 14px; }
+  .sh-load .poster { position: relative; overflow: hidden; width: 104px; aspect-ratio: 2 / 3; border-radius: 14px; background: var(--btn) center / cover no-repeat; margin-bottom: 18px; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+  .sh-load .poster::before { content: ""; position: absolute; inset: 0; backdrop-filter: blur(6px) brightness(.7); }
+  .sh-load .poster::after { content: ""; position: absolute; left: 0; right: 0; height: 40%; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--primary) 60%, transparent), transparent); animation: scanY2 1.6s ease-in-out infinite alternate; }
+  @keyframes scanY2 { from { top: -40%; } to { top: 100%; } }
+  .sh-load b { font-size: 17px; font-weight: 500; display: flex; align-items: center; gap: 10px; }
+  .sh-load .facts { margin-top: 6px; min-height: 16px; }
+  .sh-res { animation: fadeUp .45s ease; }
+  .sh-res .head { display: flex; gap: 16px; align-items: flex-end; margin-bottom: 18px; }
+  .sh-res img.poster { width: 112px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 12px; flex: none; box-shadow: 0 10px 28px rgba(0,0,0,.45); animation: popIn .5s cubic-bezier(.2,.9,.3,1.3); background: var(--btn); }
+  @keyframes popIn { from { opacity: 0; transform: scale(.8) translateY(20px); } to { opacity: 1; transform: none; } }
+  .sh-res .kicker { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--primary); font-weight: 600; }
+  .sh-res h2 { margin: 4px 0 6px; font-size: 24px; font-weight: 600; line-height: 1.15; word-break: break-word; }
+  .sh-res h2 span { color: var(--muted); font-weight: 400; font-size: 18px; }
+  .sh-res .msg { padding: 4px 0 8px; }
+  .sh-acts { display: flex; gap: 8px; margin-top: 20px; }
+  .sh-acts .pill { flex: 1; justify-content: center; height: 44px; font-size: 14px; white-space: nowrap; padding: 0 12px; }
+  .more-sec { padding: 14px 0; border-bottom: 1px solid var(--border); font-size: 13.5px; line-height: 1.5; }
+  .more-sec:last-child { border-bottom: 0; }
+  .more-sec h4 { margin: 0 0 6px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+  .more-sec .frames { padding: 4px 0 0; }
+  .more-sec .frames img { height: 120px; }
+
   #term { display: none; position: fixed; inset: 0; z-index: 20; background: var(--bg); flex-direction: column; }
   #term.show { display: flex; }
   #term iframe { flex: 1; border: 0; width: 100%; background: #111318; border-radius: var(--radius); }
@@ -175,6 +239,7 @@
 <div id="banners"></div>
 <main id="list"></main>
 <div id="detail"></div>
+<div id="sheet"><div class="sh-back"></div><div class="sh-card"><div class="sh-grab"></div><div id="shBody"></div></div></div>
 <div id="term">
   <div class="wrap" style="padding-bottom:0"><div class="topbar" style="padding-left:4px">
     <button class="iconbtn" id="tBack" title="Zurück"></button>
@@ -263,7 +328,7 @@ async function api(path, opts = {}) {
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
   return r.json();
 }
-async function load() { try { items = await api("api/items"); render(); updateFilm(); } catch (e) { console.error(e); } }
+async function load() { try { items = await api("api/items"); render(); updateFilm(); renderSheet(); checkFresh(); } catch (e) { console.error(e); } }
 
 // Vorschaubild; nach dem Aufräumen ersatzweise das Filmcover
 const thumbUrl = (i) => i.thumb ? `api/thumb/${i.id}` : (i.media?.poster || "");
@@ -271,7 +336,7 @@ const thumbUrl = (i) => i.thumb ? `api/thumb/${i.id}` : (i.media?.poster || "");
 function tile(i) {
   const p = P(i.platform), link = esc(i.final_url || i.url);
   const style = `--c:${p.color};--c-bg:${thumbUrl(i) ? `url('${thumbUrl(i)}')` : `color-mix(in srgb, ${p.color} 20%, transparent)`}`;
-  const sub = [i.author && "@" + esc(i.author), when(i.time), i.comment_count && `${i.comment_count} Kommentare`, i.status === "lädt" && "lädt …"].filter(Boolean).join(" · ");
+  const sub = [i.author && "@" + esc(i.author), when(i.time), i.status === "lädt" && "lädt …"].filter(Boolean).join(" · ");
   return `<div class="tile ${i.done ? "done" : ""} ${openTile === i.id ? "open" : ""}" data-id="${i.id}">
     <a class="thumb" href="${link}" target="_blank" rel="noopener" style="${style}">${thumbUrl(i) ? "" : svg(p.icon)}</a>
     <div class="info" data-act="detail">
@@ -369,21 +434,6 @@ $("list").addEventListener("click", async (e) => {
 
 // ---------- Detailansicht ----------
 let detailId = null;
-const fmtNum = (n) => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(".", ",") + " Tsd." : String(n || 0);
-
-function cmtHtml(c, isReply = false) {
-  const replies = (c.replies || []).map((r) => cmtHtml(r, true)).join("");
-  return `<div class="${isReply ? "" : "cmt"}">
-    <div class="who">${esc(c.user)}${c.handle ? `<span>@${esc(c.handle)}</span>` : ""}</div>
-    <div class="txt">${esc(c.text)}</div>
-    <div class="meta">
-      <span>${svg("heart")}${fmtNum(c.likes)}</span>
-      <span>${c.time ? when(c.time) : ""}</span>
-      ${!isReply && c.reply_total ? `<button class="more-replies">${c.reply_total} Antwort${c.reply_total === 1 ? "" : "en"} anzeigen</button>` : ""}
-    </div>
-    ${replies ? `<div class="replies">${replies}</div>` : ""}
-  </div>`;
-}
 
 async function openDetail(id) {
   detailId = id;
@@ -394,45 +444,29 @@ async function openDetail(id) {
   const d = $("detail");
   d.innerHTML = `<div class="wrap"><div class="topbar" style="padding-left:4px">
       <button class="iconbtn" id="dBack" title="Zurück">${svg("back")}</button>
-      <h1 style="font-size:18px;overflow:hidden;text-overflow:ellipsis">${p.name}</h1>
-      <a class="iconbtn" href="${link}" target="_blank" rel="noopener" title="Original öffnen">${svg("open")}</a>
+      <h1 id="dTitle" style="font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.name}</h1>
+      <button class="iconbtn" id="dMore" title="Mehr Infos">${svg("dots")}</button>
     </div></div>
     <div class="d-body">
-      <div class="hero">
-        <a class="pic" href="${link}" target="_blank" rel="noopener" style="${style}">${thumbUrl(i) ? "" : svg(p.icon)}</a>
-        <div style="min-width:0">
+      <div id="dFilm"></div>
+      <a class="src" href="${link}" target="_blank" rel="noopener">
+        <span class="pic" style="${style}">${thumbUrl(i) ? "" : svg(p.icon)}</span>
+        <div>
           <div class="t">${esc(i.title || i.shared_text || i.url)}</div>
-          <div class="sub">${[i.author && "@" + esc(i.author), "geteilt " + when(i.time), i.device && esc(i.device)].filter(Boolean).join(" · ")}</div>
+          <div class="sub">${[p.name, i.author && "@" + esc(i.author), "geteilt " + when(i.time)].filter(Boolean).join(" · ")}</div>
           ${i.note ? `<div class="sub note">${esc(i.note)}</div>` : ""}
         </div>
-      </div>
-      <div id="dFilm"></div>
-      <div id="dComments"><div class="info-line">Kommentare werden geladen …</div></div>
+        <span class="iconbtn" style="width:36px;height:36px">${svg("open")}</span>
+      </a>
     </div>`;
   d.classList.add("show");
   document.body.classList.add("detail-open");
   d.scrollTop = 0;
   $("dBack").onclick = closeDetail;
+  $("dMore").onclick = () => openSheet("more", id);
   filmSig = "";
   updateFilm();
   if (location.hash !== "#c") history.pushState(null, "", "#c");
-
-  if (i.platform !== "tiktok") {
-    $("dComments").innerHTML = `<div class="info-line">Kommentare gibt es bisher nur für TikTok.</div>`;
-    return;
-  }
-  const comments = await api(`api/items/${id}/comments`).catch(() => []);
-  if (detailId !== id) return;
-  const head = `<div class="d-head">${svg("comment")} Kommentare <span>${i.comment_count || comments.length}</span></div>`;
-  if (!comments.length) {
-    const msg = i.comments_status === "lädt" || i.status === "lädt" ? "Kommentare werden gerade von TikTok geholt …"
-      : i.comments_status === "gelöscht" ? "Die Kommentare wurden beim Aufräumen automatisch gelöscht."
-      : i.comments_status === "fehler" ? "TikTok hat die Kommentare nicht geliefert. Über ⋮ → Neu laden nochmal versuchen."
-      : "Keine Kommentare.";
-    $("dComments").innerHTML = head + `<div class="info-line">${msg}</div>`;
-    return;
-  }
-  $("dComments").innerHTML = head + `<div class="comments">${comments.map((c) => cmtHtml(c)).join("")}</div>`;
 }
 
 function closeDetail() {
@@ -444,18 +478,70 @@ function hideDetail() {
   $("detail").classList.remove("show");
   document.body.classList.remove("detail-open");
 }
-window.addEventListener("popstate", () => { if (location.hash !== "#c") hideDetail(); });
+window.addEventListener("popstate", () => { if (location.hash !== "#c" && location.hash !== "#s") hideDetail(); });
 
-$("detail").addEventListener("click", (e) => {
-  const btn = e.target.closest(".more-replies");
-  if (!btn) return;
-  const box = btn.closest(".cmt").querySelector(".replies");
-  if (!box) return;
-  const open = box.classList.toggle("show");
-  const n = btn.textContent.match(/\d+/)?.[0];
-  btn.textContent = open ? "Antworten ausblenden" : `${n || btn.dataset.n} Antworten anzeigen`;
-  btn.dataset.n = n || btn.dataset.n;
-});
+
+// ---------- Streaming-Anbieter: eigene Icons, doppelte zusammengefasst ----------
+const enc = encodeURIComponent;
+const PROVS = [
+  [/netflix/i, "Netflix", "#e50914", "N", (q) => `https://www.netflix.com/search?q=${q}`],
+  [/crunchyroll/i, "Crunchyroll", "#f47521", "CR", (q) => `https://www.crunchyroll.com/de/search?q=${q}`],
+  [/disney/i, "Disney+", "#0f3fc0", "D+", (q) => `https://www.disneyplus.com/de-de/search?q=${q}`],
+  [/paramount/i, "Paramount+", "#0064ff", "P+"],
+  [/prime video|amazon prime/i, "Prime Video", "#1a98ff", "prime", (q) => `https://www.amazon.de/s?k=${q}&i=instant-video`],
+  [/rtl/i, "RTL+", "#1b1b1b", "RTL+"],
+  [/^wow|\bsky\b/i, "WOW", "#5b2be0", "WOW"],
+  [/joyn/i, "Joyn", "#151515", "joyn"],
+  [/magenta/i, "MagentaTV", "#e20074", "M"],
+  [/\bard\b/i, "ARD", "#003480", "ARD"],
+  [/\bzdf/i, "ZDF", "#fa7d19", "ZDF"],
+  [/hidive/i, "HIDIVE", "#00aeef", "HI"],
+  [/anime digital|^adn\b/i, "ADN", "#0096ff", "ADN"],
+  [/\bhbo\b|^max\b/i, "Max", "#002be7", "max"],
+  [/mubi/i, "MUBI", "#001489", "MUBI"],
+  [/pluto/i, "Pluto TV", "#2d2d2d", "P"],
+  [/rakuten/i, "Rakuten TV", "#bf0000", "R"],
+  [/plex/i, "Plex", "#e5a00d", "plex", null, "#1f1f1f"],
+  [/apple|itunes/i, "Apple TV", "#1d1d1f", "tv", (q) => `https://tv.apple.com/de/search?term=${q}`],
+  [/amazon/i, "Amazon", "#ff9900", "a", (q) => `https://www.amazon.de/s?k=${q}&i=instant-video`, "#111"],
+  [/google play/i, "Google Play", "#01875f", "▶", (q) => `https://play.google.com/store/search?q=${q}&c=movies`],
+  [/youtube/i, "YouTube", "#ff0033", "▶", (q) => `https://www.youtube.com/results?search_query=${q}`],
+];
+function provInfo(name) {
+  for (const [re, label, color, glyph, search, text] of PROVS)
+    if (re.test(name)) return { key: label, label, color, glyph, search, text };
+  const clean = name.replace(/\s+(amazon|apple tv)\s+channel$/i, "").replace(/\s+(standard |basic )?with ads$/i, "").trim();
+  let h = 0; for (const c of clean) h = (h * 31 + c.charCodeAt(0)) % 360;
+  const glyph = clean.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+  return { key: clean.toLowerCase(), label: clean, color: `hsl(${h} 55% 42%)`, glyph };
+}
+function provGroups(m) {
+  const seen = new Set();
+  return [["Im Abo", m.flatrate], ["Gratis", m.free], ["Leihen", m.rent], ["Kaufen", m.buy]].map(([lbl, list]) => {
+    const out = [];
+    for (const x of list || []) {
+      const pv = provInfo(x.name || "");
+      if (seen.has(pv.key)) continue;
+      seen.add(pv.key);
+      out.push(pv);
+    }
+    return [lbl, out];
+  }).filter((g) => g[1].length);
+}
+function pvTile(pv, m) {
+  const href = pv.search ? pv.search(enc(m.title)) : m.watch_link;
+  const size = pv.glyph.length >= 4 ? "xs" : pv.glyph.length === 3 ? "sm" : "";
+  return `<a class="pv" href="${esc(href)}" target="_blank" rel="noopener" title="${esc(pv.label)}">
+    <span class="pv-ic ${size}" style="--pc:${pv.color}${pv.text ? `;--pt:${pv.text}` : ""}">${esc(pv.glyph)}</span>
+    <span class="pv-n">${esc(pv.label)}</span></a>`;
+}
+function provHtml(m, onlyFirst = false) {
+  let groups = provGroups(m);
+  if (!groups.length) return `<div class="facts">Gerade bei keinem Anbieter in Deutschland.</div>`;
+  if (onlyFirst) groups = groups.slice(0, 2);
+  return groups.map(([lbl, list]) => `<div class="pv-grp"><div class="pv-lbl">${lbl}</div>
+    <div class="pvs">${list.map((pv) => pvTile(pv, m)).join("")}</div></div>`).join("");
+}
 
 
 // ---------- Film-Erkennung ----------
@@ -477,21 +563,21 @@ function filmChip(i) {
   return "";
 }
 
-function provRow(label, list) {
-  if (!list?.length) return "";
-  return `<div class="row"><div class="lbl">${label}</div><div class="logos">${list.map((p) =>
-    p.logo ? `<img src="${esc(p.logo)}" alt="${esc(p.name)}" title="${esc(p.name)}" loading="lazy">` : `<span class="pill">${esc(p.name)}</span>`).join("")}</div></div>`;
-}
-
 function framesHtml(i) {
   if (!i.frames) return "";
   return `<div class="frames">${Array.from({ length: i.frames }, (_, n) =>
     `<img src="api/frame/${i.id}/${n + 1}?v=${Math.round(i.analysis_time || 0)}" loading="lazy" alt="">`).join("")}</div>`;
 }
 
+const factsOf = (m) => [kind(m.type, m.anime), m.year, m.seasons && `${m.seasons} Staffel${m.seasons > 1 ? "n" : ""}`,
+  m.runtime && `${m.runtime} Min.`, ...(m.genres || []), m.rating && `★ ${String(m.rating).replace(".", ",")}`].filter(Boolean).join(" · ");
+const retryBtn = `<button class="pill" data-film="retry">${svg("refresh")}Neu erkennen</button>`;
+const loginMsg = `<b>Claude ist noch nicht angemeldet.</b><br>
+  Öffne das Terminal, tippe <code>claude</code> und melde dich mit deinem Claude-Konto an. Danach wird der Film automatisch gesucht.
+  <div class="actions"><button class="pill pri" data-film="term">${svg("console")}Terminal öffnen</button></div>`;
+
 function filmHtml(i) {
   const a = i.analysis_status, m = i.media, g = i.analysis || {};
-  const retry = `<button class="pill" data-film="retry">${svg("refresh")}Neu erkennen</button>`;
   if (!a) return "";
   if (BUSY.includes(a)) return `<div class="film"><div class="scan">
       <div class="poster"></div>
@@ -500,46 +586,32 @@ function filmHtml(i) {
         <div class="facts" style="margin:6px 0 4px">${esc(i.analysis_step || "Einen Moment")}</div>
         <div class="skel" style="width:70%"></div><div class="skel" style="width:90%"></div><div class="skel" style="width:55%"></div>
       </div></div></div>`;
-  if (a === "kein_login") return `<div class="film"><div class="msg"><b>Claude ist noch nicht angemeldet.</b><br>
-      Öffne das Terminal, tippe <code>claude</code> und melde dich mit deinem Claude-Konto an. Danach wird der Film automatisch gesucht.
-      <div class="actions"><button class="pill pri" data-film="term">${svg("console")}Terminal öffnen</button>${retry}</div></div></div>`;
+  if (a === "kein_login") return `<div class="film"><div class="msg">${loginMsg}</div></div>`;
   if (a === "fehler") return `<div class="film"><div class="msg"><b>Erkennung hat nicht geklappt.</b><br>
-      <span class="facts">${esc(i.analysis_step)}</span><div class="actions">${retry}</div></div></div>`;
+      <span class="facts">${esc(i.analysis_step)}</span><div class="actions">${retryBtn}</div></div></div>`;
   if (a === "kein_film") return `<div class="film"><div class="msg"><b>Kein Film, keine Serie und kein Anime.</b><br>
-      <span class="facts">${esc(g.reason || "")}</span><div class="actions">${retry}</div></div>${framesHtml(i)}</div>`;
+      <span class="facts">Warum, steht unter ⋮ oben rechts.</span></div></div>`;
 
-  const why = g.reason ? `<div class="why"><b>Warum:</b> ${esc(g.reason)}${g.confidence ? ` · Sicherheit: ${esc(g.confidence)}` : ""}${g.frames_match === true ? " · Bilder passen" : g.frames_match === false ? " · Bilder passen nicht eindeutig" : ""}</div>` : "";
-  if (!m) return `<div class="film"><div class="top"><div class="poster"></div><div class="main">
+  if (!m) return `<div class="fhero"><div class="in"><div class="main">
       <div class="kicker">${a === "nicht_gefunden" ? "Nicht bei TMDB gefunden" : "Erkannt"}</div>
-      <h3>${esc(g.title || "?")} ${g.year ? `<span>(${g.year})</span>` : ""}</h3>
+      <h2>${esc(g.title || "?")} ${g.year ? `<span>(${g.year})</span>` : ""}</h2>
       <div class="facts">${kind(g.type, g.is_anime)}${g.season ? ` · Staffel ${g.season}` : ""}${g.episode ? `, Folge ${g.episode}` : ""}</div>
-      ${!status.tmdb ? `<div class="ov">Trag in den Add-on-Optionen einen TMDB-Schlüssel ein, dann gibt es Cover, Beschreibung und Streaming-Infos.</div>` : ""}
-      </div></div>${why}<div class="actions">${retry}</div>${framesHtml(i)}</div>`;
+      ${!status.tmdb ? `<div class="facts" style="margin-top:8px">Trag in den Add-on-Optionen einen TMDB-Schlüssel ein, dann gibt es Cover und Streaming-Infos.</div>` : ""}
+    </div></div></div>`;
 
-  const facts = [kind(m.type, m.anime), m.seasons && `${m.seasons} Staffel${m.seasons > 1 ? "n" : ""}`,
-    m.runtime && `${m.runtime} Min.`, ...(m.genres || []), m.rating && `★ ${String(m.rating).replace(".", ",")}`].filter(Boolean).join(" · ");
-  const prov = provRow("Im Abo", m.flatrate) + provRow("Gratis", m.free) + provRow("Leihen", m.rent) + provRow("Kaufen", m.buy);
-  return `<div class="film">
-    <div class="top">
+  return `<div class="fhero">
       ${m.poster ? `<div class="bgblur" style="background-image:url('${esc(m.poster)}')"></div>` : ""}
-      <div class="poster" style="${m.poster ? `background-image:url('${esc(m.poster)}')` : ""}"></div>
-      <div class="main">
-        <div class="kicker">${svg("film").replace("<svg", '<svg style="width:12px;height:12px;fill:currentColor;vertical-align:-1px"')} Das ist</div>
-        <h3>${esc(m.title)} ${m.year ? `<span>(${m.year})</span>` : ""}</h3>
-        <div class="facts">${esc(facts)}</div>
-        ${m.overview ? `<div class="ov" data-film="ov">${esc(m.overview)}</div>` : ""}
+      <div class="in">
+        ${m.poster ? `<img class="poster" src="${esc(m.poster)}" alt="" onerror="this.remove()">` : ""}
+        <div class="main">
+          <div class="kicker">Das ist</div>
+          <h2>${esc(m.title)}</h2>
+          <div class="facts">${esc(factsOf(m))}</div>
+        </div>
       </div>
     </div>
-    <div class="prov"><div class="d-head" style="margin:0 0 6px;font-size:15px">Wo streamen?</div>
-      ${prov || `<div class="none">Gerade bei keinem Anbieter in Deutschland.</div>`}
-    </div>
-    ${why}
-    <div class="actions">
-      <a class="pill pri" href="${esc(m.watch_link)}" target="_blank" rel="noopener">${svg("open")}Anbieter ansehen</a>
-      ${retry}
-    </div>
-    ${framesHtml(i)}
-  </div>`;
+    <div class="fsec"><h4>Wo streamen?</h4>${provHtml(m)}</div>
+    ${m.overview ? `<div class="fsec"><h4>Worum geht's?</h4><div class="ov">${esc(m.overview)}</div></div>` : ""}`;
 }
 
 let filmSig = "";
@@ -548,10 +620,132 @@ function updateFilm() {
   if (!box || !detailId) return;
   const i = items.find((x) => x.id === detailId);
   if (!i) return;
-  const sig = JSON.stringify([i.analysis_status, i.analysis_step, i.media, i.analysis, i.frames, status]);
+  const sig = JSON.stringify([i.analysis_status, i.analysis_step, i.media, i.analysis, status.tmdb]);
   if (sig === filmSig) return;
   filmSig = sig;
   box.innerHTML = filmHtml(i);
+  $("dTitle").textContent = i.media?.title || (i.analysis_status === "ok" && i.analysis?.title) || P(i.platform).name;
+}
+
+
+// ---------- Bottom-Sheet: nach dem Teilen und „Mehr Infos“ ----------
+let sheetMode = null, sheetId = null, sheetSig = "";
+
+function freshHtml(i) {
+  const a = i.analysis_status, m = i.media, g = i.analysis || {};
+  const close = `<button class="pill" data-film="close">Schließen</button>`;
+  const details = `<button class="pill pri" data-film="details">Details</button>`;
+  if (BUSY.includes(a) || (!a && i.status === "lädt")) {
+    const bg = thumbUrl(i) ? `background-image:url('${thumbUrl(i)}')` : "";
+    return `<div class="sh-load">
+      <div class="poster" style="${bg}"></div>
+      <b><span class="ring"></span>${a ? "Film, Serie oder Anime wird gesucht" : "Wird geladen"}</b>
+      <div class="facts">${esc(i.analysis_step || "Einen Moment …")}</div>
+      <div class="sh-acts" style="width:100%">${close}</div>
+    </div>`;
+  }
+  if (!a) return `<div class="sh-res"><div class="kicker" style="color:var(--primary)">Gespeichert</div>
+    <h2 style="margin:6px 0">${esc(i.title || i.url)}</h2><div class="sh-acts">${close}${details}</div></div>`;
+  if (a === "kein_login") return `<div class="sh-res"><div class="msg">${loginMsg}</div><div class="sh-acts">${close}</div></div>`;
+  if (a === "fehler") return `<div class="sh-res"><div class="msg"><b>Erkennung hat nicht geklappt.</b><br>
+    <span class="facts">${esc(i.analysis_step)}</span></div><div class="sh-acts">${close}${retryBtn}</div></div>`;
+  if (a === "kein_film") return `<div class="sh-res"><div class="kicker">Gespeichert</div>
+    <h2 style="font-size:20px">Kein Film, keine Serie und kein Anime</h2>
+    <div class="facts">${esc(g.reason || "")}</div><div class="sh-acts">${close}${details}</div></div>`;
+  if (!m) return `<div class="sh-res"><div class="kicker">${a === "nicht_gefunden" ? "Vermutlich" : "Erkannt"}</div>
+    <h2>${esc(g.title || "?")} ${g.year ? `<span>(${g.year})</span>` : ""}</h2>
+    <div class="facts">${kind(g.type, g.is_anime)}</div><div class="sh-acts">${close}${details}</div></div>`;
+  return `<div class="sh-res">
+    <div class="head">
+      ${m.poster ? `<img class="poster" src="${esc(m.poster)}" alt="" onerror="this.remove()">` : ""}
+      <div style="min-width:0"><div class="kicker">Gefunden</div><h2>${esc(m.title)}</h2><div class="facts">${esc(factsOf(m))}</div></div>
+    </div>
+    ${provHtml(m, true)}
+    <div class="sh-acts">${close}${details}</div>
+  </div>`;
+}
+
+function moreHtml(i) {
+  const m = i.media, g = i.analysis || {}, link = esc(i.final_url || i.url);
+  const secs = [];
+  if (g.title) secs.push(`<div class="more-sec"><h4>Erkannt als</h4><b>${esc(g.title)}</b>${g.year ? ` (${g.year})` : ""} · ${kind(g.type, g.is_anime)}
+    ${g.season ? ` · Staffel ${g.season}` : ""}${g.episode ? `, Folge ${g.episode}` : ""}
+    ${g.original_title && g.original_title !== g.title ? `<br><span class="facts">Original: ${esc(g.original_title)}</span>` : ""}
+    ${g.alt_titles?.length ? `<br><span class="facts">Auch: ${esc(g.alt_titles.join(", "))}</span>` : ""}</div>`);
+  if (g.reason) secs.push(`<div class="more-sec"><h4>Warum das?</h4>${esc(g.reason)}
+    <div class="facts" style="margin-top:6px">${[g.confidence && `Sicherheit: ${esc(g.confidence)}`,
+      g.frames_match === true ? "Bilder passen" : g.frames_match === false ? "Bilder passen nicht eindeutig" : ""].filter(Boolean).join(" · ")}</div></div>`);
+  if (i.frames) secs.push(`<div class="more-sec"><h4>Screenshots aus dem Video</h4>${framesHtml(i)}</div>`);
+  if (!secs.length) secs.push(`<div class="more-sec facts">Noch keine Erkennung vorhanden.</div>`);
+  return `<div class="sh-res">${secs.join("")}
+    <div class="sh-acts" style="flex-wrap:wrap">
+      ${i.analysis_status && !BUSY.includes(i.analysis_status) ? retryBtn : ""}
+      <a class="pill" href="${link}" target="_blank" rel="noopener">${svg("open")}Original</a>
+      ${m?.watch_link ? `<a class="pill" href="${esc(m.watch_link)}" target="_blank" rel="noopener">${svg("film")}TMDB</a>` : ""}
+    </div></div>`;
+}
+
+function renderSheet() {
+  if (!sheetMode) return;
+  const i = items.find((x) => x.id === sheetId);
+  if (!i) return closeSheet();
+  const sig = JSON.stringify([sheetMode, i.status, i.analysis_status, i.analysis_step, i.media, i.analysis, i.frames]);
+  if (sig === sheetSig) return;
+  sheetSig = sig;
+  $("shBody").innerHTML = sheetMode === "fresh" ? freshHtml(i) : moreHtml(i);
+}
+function openSheet(mode, id) {
+  sheetMode = mode; sheetId = id; sheetSig = "";
+  renderSheet();
+  const sh = $("sheet");
+  sh.querySelector(".sh-card").scrollTop = 0;
+  sh.classList.add("show");
+  requestAnimationFrame(() => requestAnimationFrame(() => sh.classList.add("open")));
+  if (location.hash !== "#s") history.pushState(null, "", "#s");
+}
+function hideSheet() {
+  const sh = $("sheet");
+  sheetMode = null;
+  sh.classList.remove("open");
+  setTimeout(() => { if (!sheetMode) sh.classList.remove("show"); }, 380);
+}
+function closeSheet() {
+  if (location.hash === "#s") return history.back();
+  hideSheet();
+}
+window.addEventListener("popstate", () => { if (location.hash !== "#s" && sheetMode) hideSheet(); });
+document.querySelector("#sheet .sh-back").onclick = closeSheet;
+(() => { // nach unten wischen schließt
+  const card = document.querySelector("#sheet .sh-card");
+  let y0 = null, dy = 0;
+  card.addEventListener("touchstart", (e) => { if (card.scrollTop > 0) return; y0 = e.touches[0].clientY; dy = 0; }, { passive: true });
+  card.addEventListener("touchmove", (e) => {
+    if (y0 === null) return;
+    dy = Math.max(0, e.touches[0].clientY - y0);
+    card.classList.add("drag");
+    card.style.transform = `translateY(${dy}px)`;
+  }, { passive: true });
+  card.addEventListener("touchend", () => {
+    if (y0 === null) return;
+    card.classList.remove("drag");
+    card.style.transform = "";
+    y0 = null;
+    if (dy > 90) closeSheet();
+  });
+})();
+
+// Frisch geteilt (letzte 2 Minuten) → Sheet einmal von unten zeigen
+const SEEN_KEY = "findthat-sheet-seen";
+function checkFresh() {
+  if (sheetMode || detailId || $("term").classList.contains("show")) return;
+  let seen;
+  try { seen = JSON.parse(localStorage.getItem(SEEN_KEY) || "[]"); } catch (e) { seen = []; }
+  const now = Date.now() / 1000, key = (i) => `${i.id}:${Math.floor(i.time)}`;
+  const fresh = items.filter((i) => now - i.time < 120 && !seen.includes(key(i))).sort((a, b) => b.time - a.time)[0];
+  if (!fresh) return;
+  seen.push(key(fresh));
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen.slice(-50))); } catch (e) { /* egal */ }
+  openSheet("fresh", fresh.id);
 }
 
 function renderBanners() {
@@ -596,13 +790,21 @@ document.addEventListener("click", async (e) => {
   const el = e.target.closest("[data-film]");
   if (!el) return;
   const act = el.dataset.film;
-  if (act === "term") return openTerm();
-  if (act === "ov") return el.classList.toggle("full");
-  if (act === "retry" && detailId) {
-    filmSig = "";
-    const i = items.find((x) => x.id === detailId);
-    if (i) { i.analysis_status = "wartet"; i.analysis_step = "Startet …"; updateFilm(); }
-    await api(`api/items/${detailId}/analyze`, { method: "POST" }).catch(() => {});
+  if (act === "term") { if (sheetMode) closeSheet(); return openTerm(); }
+  if (act === "close") return closeSheet();
+  if (act === "details") {
+    const id = sheetId;
+    history.replaceState(null, "", "#c");
+    hideSheet();
+    return openDetail(id);
+  }
+  const id = sheetMode ? sheetId : detailId;
+  if (act === "retry" && id) {
+    if (sheetMode === "more") closeSheet();
+    filmSig = ""; sheetSig = "";
+    const i = items.find((x) => x.id === id);
+    if (i) { i.analysis_status = "wartet"; i.analysis_step = "Startet …"; updateFilm(); renderSheet(); }
+    await api(`api/items/${id}/analyze`, { method: "POST" }).catch(() => {});
     load();
   }
 });

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0
+- Nach dem Teilen kommt am Handy ein Menü von unten: erst eine Lade-Animation, dann Cover, Name und wo es läuft.
+- Streaming-Anbieter mit eigenen, einheitlichen Icons; Doppelte (z. B. Crunchyroll + Crunchyroll Amazon Channel, Netflix mit Werbung) werden zusammengefasst. Tippen öffnet die Suche beim Anbieter.
+- Detailseite aufgeräumt: großer Film-Kopf, Wo streamen, Worum geht's. Kommentare werden nicht mehr angezeigt.
+- Warum, Screenshots und „Neu erkennen“ liegen jetzt unter ⋮ (Mehr Infos) oben rechts.
+
 ## 0.6.1
 - Am Handy: schwebende Kopfzeile wie im Theme (abgerundet, Schatten, bleibt oben), die flache HA-Kopfzeile über der Seite wird ausgeblendet.
 - Eigener Menü-Knopf öffnet die HA-Seitenleiste, Safe-Area oben/unten wird beachtet.
