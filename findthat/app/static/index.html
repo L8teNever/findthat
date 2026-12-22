@@ -359,7 +359,7 @@
     <form id="addForm" style="display:contents"><input class="field" id="newUrl" type="url" placeholder="Link einfügen und Enter …"></form>
     <button class="iconbtn" id="addBtn" title="Link hinzufügen"></button>
     <button class="iconbtn" id="searchBtn" title="Suchen"></button>
-    <button class="iconbtn" id="filterBtn" title="Filtern"></button>
+    <button class="iconbtn" id="filterBtn" title="Sortieren &amp; Filtern"></button>
   </div>
 </div>
 <div class="wrap" id="tabsWrap" style="padding-top:0">
@@ -549,6 +549,30 @@ function filterHtml() {
     ${!ps.length ? `<div class="facts" style="padding:10px 6px">Bei neuen Links wird gespeichert, wer sie geteilt hat.</div>` : ""}
   </div>`;
 }
+// Ansicht: "time" = neueste zuerst (alles, auch Doppelte), "cat" = nach Art, jeder Titel einmal
+const SORT_KEY = "findthat-sort";
+let sortMode = localStorage.getItem(SORT_KEY) === "cat" ? "cat" : "time";
+function sortHtml() {
+  const opt = (val, icon, label, sub) => `<button class="opt ${sortMode === val ? "on" : ""}" data-sort="${val}">
+    <span class="av">${svg(icon)}</span><span>${label}<br><span class="facts">${sub}</span></span><span class="c">${sortMode === val ? svg("check") : ""}</span></button>`;
+  return `<div class="sh-res" style="margin-bottom:14px"><div class="kicker">Sortieren</div>
+    ${opt("time", "timer", "Neueste zuerst", "Alles in der Reihenfolge, in der es geteilt wurde")}
+    ${opt("cat", "film", "Nach Kategorie", "Anime, Serien, Filme – jeder Titel nur einmal")}
+  </div>`;
+}
+function setSort(val) {
+  sortMode = val === "cat" ? "cat" : "time";
+  try { localStorage.setItem(SORT_KEY, sortMode); } catch (e) { /* egal */ }
+  sheetSig = ""; renderSheet(); render();
+}
+// Gleicher Titel? TMDB-/AniList-ID, sonst erkannter Name
+function titleKey(i) {
+  const m = i.media;
+  if (m?.tmdb_id) return `tmdb:${m.type}:${m.tmdb_id}`;
+  if (m?.anilist_id) return `al:${m.anilist_id}`;
+  const t = (m?.title || i.analysis?.title || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  return t ? `t:${t}` : `id:${i.id}`;
+}
 function setWho(val) {
   who = val;
   try { localStorage.setItem(FILTER_KEY, val); } catch (e) { /* egal */ }
@@ -562,7 +586,7 @@ function render() {
   const list = mine.filter((i) =>
     (!q || [i.title, i.media?.title, i.media?.original_title, i.analysis?.title, i.url, i.user].join(" ").toLowerCase().includes(q)));
   $("count").textContent = `${mine.length} gespeichert`;
-  $("filterBtn").classList.toggle("act", who !== "all");
+  $("filterBtn").classList.toggle("act", who !== "all" || sortMode === "cat");
   $("fchip").innerHTML = who !== "all" ? `<button class="fchip" data-who="all">${esc(whoLabel())}${svg("close")}</button>` : "";
 
   if (!list.length) {
@@ -570,8 +594,22 @@ function render() {
       "Noch nichts gespeichert.<br>Teile ein TikTok oder einen Link an die Home Assistant App."}</div>`;
     return;
   }
-  const groups = {};
-  for (const i of list) (groups[tileView(i).cat] ||= []).push(i);
+  const sorted = [...list].sort((a, b) => (b.time || 0) - (a.time || 0));
+  if (sortMode === "time") {
+    $("list").innerHTML = `<section><div class="list">${sorted.map(tile).join("")}</div></section>`;
+    return;
+  }
+  // Nach Kategorie: pro Titel nur der neueste Eintrag
+  const seenKey = new Set(), groups = {};
+  for (const i of sorted) {
+    const v = tileView(i);
+    if (v.cat !== "busy" && v.cat !== "other") {
+      const k = titleKey(i);
+      if (seenKey.has(k)) continue;
+      seenKey.add(k);
+    }
+    (groups[v.cat] ||= []).push(i);
+  }
   $("list").innerHTML = CATS.filter(([k]) => groups[k]).map(([k, lbl]) => `<section>
       <h2>${lbl} <span>${groups[k].length}</span></h2>
       <div class="list">${groups[k].map(tile).join("")}</div>
@@ -936,8 +974,8 @@ let sheetWasBusy = false;
 function renderSheet() {
   if (!sheetMode) return;
   if (sheetMode === "filter") {
-    const sig = JSON.stringify(["filter", who, people(), me]);
-    if (sig !== sheetSig) { sheetSig = sig; $("shBody").innerHTML = filterHtml(); }
+    const sig = JSON.stringify(["filter", who, sortMode, people(), me]);
+    if (sig !== sheetSig) { sheetSig = sig; $("shBody").innerHTML = sortHtml() + filterHtml(); }
     return;
   }
   const i = items.find((x) => x.id === sheetId);
@@ -1059,6 +1097,8 @@ async function loadStatus() {
 $("filterBtn").innerHTML = svg("filter");
 $("filterBtn").onclick = () => openSheet("filter", null);
 document.addEventListener("click", (e) => {
+  const so = e.target.closest("[data-sort]");
+  if (so) { setSort(so.dataset.sort); return; }
   const el = e.target.closest("[data-who]");
   if (!el) return;
   setWho(el.dataset.who);

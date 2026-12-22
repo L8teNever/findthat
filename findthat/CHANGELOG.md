@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.1
+- Die Liste ist jetzt standardmäßig nach Datum sortiert, das Neueste steht oben. Wurde derselbe Titel mehrmals geteilt, steht er auch mehrmals da.
+- Im Filter-Menü lässt sich auf „Nach Kategorie“ umstellen (Anime, Serien, Filme). Dort steht jeder Titel nur einmal.
+
 ## 0.13.0
 - Neuer Eintrag „Filme“ in der Seitenleiste: oben Filme, Serien und Anime suchen (TMDB, sonst AniList), mit Cover und wo sie laufen.
 - Jede Person hat ihre eigene Merkliste („Möchte ich schauen“) und eigene „Gesehen“-Liste. Bei Serien lassen sich einzelne Folgen oder ganze Staffeln abhaken; sind alle Folgen durch, gilt die Serie als gesehen.
