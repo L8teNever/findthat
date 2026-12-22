@@ -298,10 +298,14 @@ class App:
         self.notify_services: set[str] = set()
         self.device_service: dict[str, str] = {}
         self.panel_path = ADDON_SLUG
-        self.options = load_options()
         self.analysis_lock = asyncio.Lock()
         self.analysis_active: set[str] = set()
         self.ttyd: asyncio.subprocess.Process | None = None
+
+    @property
+    def options(self) -> dict:
+        """Immer frisch aus /data/options.json, damit geänderte Optionen ohne Neustart gelten."""
+        return load_options()
 
     # ---------- Eintrag anlegen ----------
     async def add(self, raw: dict, source: str) -> dict | None:
@@ -562,7 +566,8 @@ class App:
     def cleanup(self) -> None:
         """Löscht nach X Tagen alle gespeicherten Dateien eines Eintrags (Standbilder, Kommentare, Vorschaubild).
         Der Eintrag selbst mit Titel und erkanntem Film bleibt stehen."""
-        days = self.options.get("cleanup_days", 30)
+        days = self.options.get("cleanup_days")
+        days = 30 if days is None else days
         for leftover in Path("/tmp").glob("findthat_*"):  # Video-Reste von abgebrochenen Downloads
             if time.time() - leftover.stat().st_mtime > 3600:
                 leftover.unlink(missing_ok=True)

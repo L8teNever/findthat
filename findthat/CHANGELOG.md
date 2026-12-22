@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2
+- Fix: Optionen ließen sich nach dem Update nicht speichern (`cleanup_days` ist jetzt optional).
+- Geänderte Optionen gelten sofort, ohne Neustart.
+
 ## 0.5.1
 - Aufräumen: Nach 30 Tagen (Option `cleanup_days`) werden Standbilder, Kommentare und Vorschaubild eines Eintrags gelöscht. Titel und erkannter Film bleiben, als Bild dient dann das Filmcover.
 - Heruntergeladene Videos werden direkt nach dem Herausziehen der Standbilder gelöscht, auch Reste abgebrochener Downloads.

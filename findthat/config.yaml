@@ -1,5 +1,5 @@
 name: FindThat
-version: "0.5.1"
+version: "0.5.2"
 slug: findthat
 description: Teile TikToks, Reels und Links an Home Assistant und finde sie auf einer eigenen Seite wieder.
 url: https://github.com/L8teNever/findthat
@@ -26,4 +26,4 @@ schema:
   tmdb_api_key: password?
   tmdb_region: str
   claude_model: str
-  cleanup_days: int(0,3650)
+  cleanup_days: int(0,3650)?
