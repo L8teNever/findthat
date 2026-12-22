@@ -342,8 +342,27 @@
   body.view-filme .iconbtn.menubtn { display: none; }
   body.view-filme #mainWrap, body.view-filme #tabsWrap, body.view-filme #banners, body.view-filme #list { display: none; }
   body.view-filme #filme { display: block; }
+  /* Kopf kommt von Home Assistant (Karte setzt .ha-bar): eigene Leiste weg, Suchfeld nur nach Tipp auf die Lupe */
+  body.view-filme.ha-bar #filme .topbar { display: none; }
+  body.view-filme.ha-bar:not(.fsearching) #filme .fsearch { display: none; }
+  body.view-filme.ha-bar #filme > .wrap { padding-top: 0; padding-bottom: 0; }
+  body.view-filme.ha-bar.fsearching #filme > .wrap { padding-top: 12px; }
+  #fActive { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px; }
+  #fActive:empty { display: none; }
+  #fActive .fchip { margin: 10px 0 0; }
+  .fgrp { margin: 18px 0 4px; font-size: 13px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .fcs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .fc { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--border); background: none; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+  .fc small { color: var(--muted); font-size: 12px; }
+  .fc.on { background: color-mix(in srgb, var(--primary) 20%, transparent); border-color: transparent; color: var(--primary); }
+  .fc.on small { color: inherit; opacity: .7; }
+  .fc img, .fc .pv-ic { width: 20px; height: 20px; border-radius: 5px; font-size: 9px; }
+  .fc svg { width: 18px; height: 18px; fill: currentColor; }
+  .fc .pv-ic { box-shadow: none; font-size: 8px; letter-spacing: 0; }
+  .ffoot { display: flex; gap: 10px; justify-content: flex-end; margin-top: 22px; }
   .fsearch { display: flex; align-items: center; gap: 10px; margin: 4px 4px 0; padding: 0 14px; height: 48px; border-radius: 24px; background: var(--card); border: 1px solid var(--border); }
   .fsearch svg { width: 20px; height: 20px; fill: var(--muted); flex: none; }
+  .fsearch input::-webkit-search-cancel-button { display: none; }
   .fsearch input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 16px; }
   .fsearch button { border: 0; background: none; padding: 4px; cursor: pointer; display: grid; }
   .fsearch button[hidden] { display: none; }
@@ -367,6 +386,7 @@
   .pcard .po { font-size: 12px; color: #66bb6a; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .fempty { padding: 60px 24px; text-align: center; color: var(--muted); }
   .fempty svg { width: 48px; height: 48px; fill: currentColor; opacity: .5; }
+  .fempty .pill svg { width: 18px; height: 18px; opacity: 1; }
   .libacts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .libacts .pill { height: 42px; padding: 0 18px; font-size: 14px; }
   .libacts .pill.on-watch { background: color-mix(in srgb, var(--primary) 22%, transparent); color: var(--primary); }
@@ -417,10 +437,12 @@
     <div class="topbar">
       <button class="iconbtn menubtn" title="Menü"></button>
       <h1>Filme &amp; Serien <small id="fCount"></small></h1>
+      <button class="iconbtn" id="fFilterBtn" title="Filtern"></button>
     </div>
     <div class="fsearch"><span id="fqIc"></span><input id="fq" type="search" placeholder="Film, Serie oder Anime suchen …" autocomplete="off"><button id="fqX" title="Leeren" hidden></button></div>
   </div>
   <div class="tabs" id="fTabs"></div>
+  <div id="fActive"></div>
   <div id="fList"></div>
 </div>
 <div id="sheet"><div class="sh-back"></div><div class="sh-card"><div class="sh-grab"></div><div id="shBody"></div></div></div>
@@ -1078,6 +1100,11 @@ function moreHtml(i) {
 let sheetWasBusy = false;
 function renderSheet() {
   if (!sheetMode) return;
+  if (sheetMode === "ffilter") {
+    const sig = JSON.stringify(["ffilter", ff, fRes, libTab, Object.keys(lib.titles).length, [...myServices]]);
+    if (sig !== sheetSig) { sheetSig = sig; $("shBody").innerHTML = ffHtml(); }
+    return;
+  }
   if (sheetMode === "filter") {
     const sig = JSON.stringify(["filter", who, sortMode, people(), me]);
     if (sig !== sheetSig) { sheetSig = sig; $("shBody").innerHTML = sortHtml() + filterHtml(); }
@@ -1459,18 +1486,28 @@ function pcard(key, m) {
     ${o ? `<div class="po">${esc(o)}</div>` : ""}
   </button>`;
 }
+function tabKeys(tab) {
+  const l = myList();
+  return tab === "family" ? famKeys() : Object.entries(l[tab]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+}
 function renderFilme() {
-  const l = myList(), fam = famKeys();
-  const tabs = [["watch", "Merkliste", Object.keys(l.watch).length], ["seen", "Gesehen", Object.keys(l.seen).length], ["family", "Von anderen", fam.length]];
+  const keep = (k) => ffMatch(lib.titles[k] || {});
+  const tabs = [["watch", "Merkliste"], ["seen", "Gesehen"], ["family", "Von anderen"]].map(([k, lbl]) => [k, lbl, tabKeys(k).filter(keep).length]);
+  renderFActive();
   $("fTabs").style.display = fRes !== null ? "none" : "";
   $("fTabs").innerHTML = tabs.map(([k, lbl, n]) => `<button class="tab ${libTab === k ? "on" : ""}" data-ftab="${k}">${lbl}<span>${n}</span></button>`).join("");
   const empty = (txt) => `<div class="fempty">${svg("film")}<br>${txt}</div>`;
   let html;
   if (fRes === "loading") html = `<div class="fempty"><div class="ring" style="margin:0 auto"></div></div>`;
-  else if (fRes !== null) html = fRes.length ? `<div class="pgrid">${fRes.map((r) => pcard(r.key, lib.titles[r.key] || r)).join("")}</div>` : empty("Nichts gefunden.");
-  else {
-    const keys = libTab === "family" ? fam : Object.entries(l[libTab]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
-    html = keys.length ? `<div class="pgrid">${keys.map((k) => pcard(k, lib.titles[k] || {})).join("")}</div>` : empty({
+  else if (fRes !== null) {
+    // Suchtreffer kennen nur die Art; Genre/Anbieter nur, wenn der Titel schon bekannt ist
+    const res = fRes.filter((r) => ffMatch(lib.titles[r.key] || r, !lib.titles[r.key]));
+    html = res.length ? `<div class="pgrid">${res.map((r) => pcard(r.key, lib.titles[r.key] || r)).join("")}</div>`
+      : empty(fRes.length ? `Nichts passt zum Filter.<br><button class="pill" data-ff="reset" style="margin-top:14px">${svg("close")}Filter zurücksetzen</button>` : "Nichts gefunden.");
+  } else {
+    const all = tabKeys(libTab), keys = all.filter(keep);
+    html = keys.length ? `<div class="pgrid">${keys.map((k) => pcard(k, lib.titles[k] || {})).join("")}</div>` : all.length ? empty(
+      `Nichts passt zum Filter.<br><button class="pill" data-ff="reset" style="margin-top:14px">${svg("close")}Filter zurücksetzen</button>`) : empty({
       watch: "Deine Merkliste ist leer.<br>Such oben einen Film, eine Serie oder einen Anime.",
       seen: "Noch nichts als gesehen markiert.",
       family: "Die anderen haben noch nichts auf ihren Listen.",
@@ -1492,6 +1529,118 @@ function filmeSearch() {
   }, 350);
 }
 $("fq").addEventListener("input", filmeSearch);
+$("fq").addEventListener("keydown", (e) => { if (e.key === "Escape") findthatCmd("search"); });
+
+// ---------- Filter: Art, Genre, Streaming-Anbieter (gilt für alle Tabs, bleibt gespeichert) ----------
+const FF_KEY = "findthat-filme-filter";
+let ff = { kind: "", genres: [], provs: [], own: false };
+try { ff = { ...ff, ...JSON.parse(localStorage.getItem(FF_KEY) || "{}") }; } catch (e) { /* Standard */ }
+const ffCount = () => (ff.kind ? 1 : 0) + ff.genres.length + ff.provs.length + (ff.own ? 1 : 0);
+const mKind = (m) => m.anime ? "anime" : m.type === "tv" ? "tv" : m.type === "movie" ? "movie" : "";
+const KIND_LBL = { movie: "Filme", tv: "Serien", anime: "Anime" };
+// Wo es im Abo oder gratis läuft (Kanäle/Werbe-Tarife zählen zum Hauptanbieter)
+function mProvs(m) {
+  const src = m.offers || { flatrate: m.flatrate, free: m.free }, out = new Map();
+  for (const kind of ["flatrate", "free"]) for (const x of src[kind] || []) {
+    if (!x?.name) continue;
+    const key = provKey(x.name);
+    if (!out.has(key)) out.set(key, { key, name: x.name, label: { "Amazon Prime Video": "Prime Video" }[provBase(x.name)] || provBase(x.name), logo: x.logo || "" });
+  }
+  return [...out.values()];
+}
+function ffMatch(m, onlyKind = false) {
+  if (ff.kind && mKind(m) !== ff.kind) return false;
+  if (onlyKind) return true;
+  if (ff.genres.length && !(m.genres || []).some((g) => ff.genres.includes(g))) return false;
+  const pv = (ff.provs.length || ff.own) ? mProvs(m) : [];
+  if (ff.provs.length && !pv.some((p) => ff.provs.includes(p.key))) return false;
+  if (ff.own && !pv.some((p) => myServices.has(p.key))) return false;
+  return true;
+}
+function ffSet(change) {
+  change();
+  try { localStorage.setItem(FF_KEY, JSON.stringify(ff)); } catch (e) { /* egal */ }
+  renderFilme();
+  if (sheetMode === "ffilter") { sheetSig = ""; renderSheet(); }
+  ftState();
+}
+// Auswahl im Filter-Fenster: Anzahl je Option im aktuellen Tab
+function ffHtml() {
+  const ms = (fRes !== null && Array.isArray(fRes) ? fRes.map((r) => lib.titles[r.key] || r) : tabKeys(libTab).map((k) => lib.titles[k] || {}));
+  const pool = Object.values(lib.titles);
+  const cnt = (fn) => ms.filter(fn).length;
+  const chip = (attr, on, label, n, icon = "") => `<button class="fc ${on ? "on" : ""}" data-ff="${esc(attr)}">${on ? svg("check") : icon}${label}${n ? ` <small>${n}</small>` : ""}</button>`;
+  const genres = [...new Set(pool.flatMap((m) => m.genres || []))]
+    .map((g) => [g, cnt((m) => (m.genres || []).includes(g))]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const provs = new Map();
+  for (const m of pool) for (const p of mProvs(m)) if (!provs.has(p.key)) provs.set(p.key, p);
+  const plist = [...provs.values()].map((p) => [p, cnt((m) => mProvs(m).some((x) => x.key === p.key))])
+    .sort((a, b) => myServices.has(b[0].key) - myServices.has(a[0].key) || b[1] - a[1] || a[0].label.localeCompare(b[0].label));
+  const pvChipIcon = (p) => p.logo ? `<img src="${esc(p.logo)}" alt="" loading="lazy">` : pvIcon({ ...provInfo(p.name), logo: "" });
+  return `<div class="sh-res"><div class="kicker">Filme &amp; Serien</div><h2 style="font-size:20px">Filtern</h2>
+    <div class="fgrp">Art</div><div class="fcs">
+      ${chip("kind:", !ff.kind, "Alle")}
+      ${["movie", "tv", "anime"].map((k) => chip("kind:" + k, ff.kind === k, KIND_LBL[k], cnt((m) => mKind(m) === k))).join("")}
+    </div>
+    ${genres.length ? `<div class="fgrp">Genre</div><div class="fcs">${genres.map(([g, n]) => chip("genre:" + g, ff.genres.includes(g), esc(g), n)).join("")}</div>` : ""}
+    ${plist.length || myServices.size ? `<div class="fgrp">Streaming</div><div class="fcs">
+      ${myServices.size ? chip("own", ff.own, "Meine Abos", cnt((m) => mProvs(m).some((p) => myServices.has(p.key))), svg("star")) : ""}
+      ${plist.map(([p, n]) => chip("prov:" + p.key, ff.provs.includes(p.key), esc(p.label), n, pvChipIcon(p))).join("")}
+    </div>` : ""}
+    ${fRes !== null ? `<div class="facts" style="margin-top:14px">Bei Suchtreffern wirkt nur „Art“. Genre und Anbieter kennt FindThat erst, wenn ein Titel schon auf einer Liste ist.</div>` : ""}
+    <div class="ffoot">${ffCount() ? `<button class="pill" data-ff="reset">Zurücksetzen</button>` : ""}<button class="pill pri" data-ff="done">Fertig</button></div>
+  </div>`;
+}
+// Aktive Filter als Chips unter den Tabs (× nimmt einen weg)
+function renderFActive() {
+  const c = (attr, label) => `<button class="fchip" data-ff="${esc(attr)}">${esc(label)}${svg("close")}</button>`;
+  $("fActive").innerHTML = [
+    ff.kind ? c("kind:", KIND_LBL[ff.kind]) : "",
+    ...ff.genres.map((g) => c("genre:" + g, g)),
+    ff.own ? c("own", "Meine Abos") : "",
+    ...ff.provs.map((k) => c("prov:" + k, mProvs(Object.values(lib.titles).find((m) => mProvs(m).some((p) => p.key === k)) || {}).find((p) => p.key === k)?.label || k)),
+  ].join("");
+  $("fFilterBtn").classList.toggle("act", !!ffCount());
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ff]");
+  if (!b) return;
+  const v = b.dataset.ff, [what, ...rest] = v.split(":"), val = rest.join(":");
+  const tog = (arr) => arr.includes(val) ? arr.filter((x) => x !== val) : [...arr, val];
+  if (v === "done") return closeSheet();
+  ffSet(() => {
+    if (v === "reset") ff = { kind: "", genres: [], provs: [], own: false };
+    else if (what === "kind") ff.kind = ff.kind === val ? "" : val;
+    else if (what === "genre") ff.genres = tog(ff.genres);
+    else if (what === "prov") ff.provs = tog(ff.provs);
+    else if (what === "own") ff.own = !ff.own;
+  });
+});
+$("fFilterBtn").onclick = () => findthatCmd("filter");
+
+// Knöpfe im Kopf von Home Assistant (die Karte „Filme“ ruft das auf)
+function findthatCmd(cmd) {
+  if (document.body.classList.contains("detail-open")) closeDetail();
+  if (cmd === "filter") return sheetMode === "ffilter" ? closeSheet() : openSheet("ffilter", null);
+  if (cmd !== "search") return;
+  if (sheetMode) closeSheet();
+  const on = !document.body.classList.contains("fsearching");
+  document.body.classList.toggle("fsearching", on);
+  if (on) { $("fq").focus(); window.scrollTo(0, 0); }
+  else if ($("fq").value) { $("fq").value = ""; filmeSearch(); }
+  if (!on) $("fq").blur();
+  ftState();
+}
+window.findthatCmd = findthatCmd;
+function ftState() {
+  if (window.parent !== window) window.parent.postMessage({ type: "findthat/state", filter: ffCount(), search: document.body.classList.contains("fsearching") }, "*");
+}
+window.addEventListener("message", (ev) => {
+  if (ev.source !== window.parent || !FILME) return;
+  if (ev.data?.type === "findthat/hello") {
+    if (!document.body.classList.contains("ha-bar")) { document.body.classList.add("ha-bar"); ftState(); }
+  } else if (ev.data?.type === "findthat/cmd") findthatCmd(ev.data.cmd);
+});
 $("fqX").onclick = () => { $("fq").value = ""; filmeSearch(); $("fq").focus(); };
 $("fTabs").addEventListener("click", (e) => {
   const t = e.target.closest("[data-ftab]");
@@ -1633,6 +1782,7 @@ document.querySelectorAll(".menubtn").forEach((b) => {
 if (FILME) {
   document.body.classList.add("view-filme");
   $("fqIc").innerHTML = svg("search");
+  $("fFilterBtn").innerHTML = svg("filter");
   $("fqX").innerHTML = svg("close");
   renderFilme();
 }

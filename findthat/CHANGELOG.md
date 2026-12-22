@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.0
+
+- Dashboard „Filme“: nur noch der Kopf von Home Assistant, die eigene zweite Kopfzeile ist weg. Oben rechts im HA-Kopf gibt es jetzt **Suchen** (blendet das Suchfeld ein) und **Filtern**.
+- Filter nach Art (Filme/Serien/Anime), Genre, Streaming-Anbieter und „Meine Abos“. Aktive Filter stehen als Chips unter den Tabs, das Filter-Icon ist dann ausgefüllt. Der Filter bleibt gespeichert.
+
 ## 0.14.14
 
 - Serien, die bei TMDB auf Deutsch nur unter dem Originalnamen stehen (z. B. „Between Steps“ = „연애박사“), werden jetzt gefunden: FindThat prüft neben Alternativtiteln auch die Übersetzungen.
