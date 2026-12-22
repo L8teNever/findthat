@@ -498,6 +498,7 @@ class App:
         if SUPERVISOR_TOKEN:
             asyncio.create_task(self.ensure_sidebar())
         asyncio.create_task(self.backfill_comments())
+        app["listener"] = asyncio.create_task(self.ha_listener())
 
     async def backfill_comments(self) -> None:
         """Holt Kommentare für ältere TikToks nach, die noch keine haben."""
@@ -508,7 +509,6 @@ class App:
                 await enrich(self.session, self.store, item)  # holt die Kommentare gleich mit
             elif item.get("comments_status") != "ok":
                 await fetch_comments(self.session, self.store, item)
-        app["listener"] = asyncio.create_task(self.ha_listener())
 
     async def stop(self, app: web.Application) -> None:
         app["listener"].cancel()

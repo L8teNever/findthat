@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.1
+- Fix: Fehler beim Start (Nachladen der Kommentare).
+
 ## 0.4.0
 - TikTok: alle Kommentare samt Antworten werden automatisch geladen und in einer Detailansicht angezeigt (Tipp auf die Kachel).
 - TikTok: Titel, Autor und Vorschaubild kommen jetzt aus den Seitendaten (oEmbed liefert sie nicht mehr).
