@@ -1,6 +1,7 @@
 // FindThat – Filme-Seite als Karte für das Dashboard „Filme“ in der Seitenleiste.
 // Wird vom Add-on automatisch nach /config/www/findthat/ geschrieben; __INGRESS__ setzt das Add-on ein.
 const FT_INGRESS = "__INGRESS__";
+const FT_SLUG = "__SLUG__";
 // Knöpfe im Kopf von Home Assistant (Material Design Icons wie in HA)
 const FT_ICONS = {
   search: "M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z",
@@ -164,7 +165,14 @@ class FindThatFilmeCard extends HTMLElement {
     w.postMessage({ type: "findthat/cmd", cmd }, "*");
   }
   async _session() {
-    const r = await this._hass.callWS({ type: "supervisor/api", endpoint: "/ingress/session", method: "post" });
+    // supervisor/ingress/session dürfen auch Nicht-Admins nutzen (Add-on hat panel_admin: false);
+    // ältere HA-Versionen kennen den Befehl nicht, dann der alte Weg (nur Admins)
+    let r;
+    try {
+      r = await this._hass.callWS({ type: "supervisor/ingress/session", slug: FT_SLUG });
+    } catch (e) {
+      r = await this._hass.callWS({ type: "supervisor/api", endpoint: "/ingress/session", method: "post" });
+    }
     const secure = location.protocol === "https:" ? ";Secure" : "";
     document.cookie = `ingress_session=${r.session};path=/api/hassio_ingress/;SameSite=Strict${secure}`;
     return r.session;
@@ -176,7 +184,7 @@ class FindThatFilmeCard extends HTMLElement {
     try {
       session = await this._session();
     } catch (e) {
-      if (msg) msg.textContent = "FindThat ist nicht erreichbar (nur für Administratoren oder Add-on gestoppt).";
+      if (msg) msg.textContent = "FindThat ist gerade nicht erreichbar (Add-on gestoppt?).";
       this._started = false;
       return;
     }
@@ -199,8 +207,7 @@ class FindThatFilmeCard extends HTMLElement {
     // Sitzung frisch halten wie die normale Add-on-Seite
     this._timer = setInterval(async () => {
       try {
-        await this._hass.callWS({ type: "supervisor/api", endpoint: "/ingress/validate_session",
-                                  method: "post", data: { session } });
+        await this._hass.callWS({ type: "supervisor/ingress/validate_session", session });
       } catch (e) {
         try { session = await this._session(); } catch (e2) { /* nächster Versuch */ }
       }

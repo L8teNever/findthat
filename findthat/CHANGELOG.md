@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.2
+
+- FindThat und das Dashboard „Filme“ gehen jetzt auch für Nutzer ohne Admin-Rechte (Familie). Das Add-on-Panel hat `panel_admin: false`, die Filme-Karte holt ihre Ingress-Sitzung über `supervisor/ingress/session` statt über die Admin-API.
+
 ## 0.18.1
 
 - Anime landen nicht mehr bei gleichnamigen Realfilmen: Sagt Claude „Anime“, zählen bei TMDB nur Treffer, die dort als Animation geführt werden (vorher wurde ein Anime-Edit mit #colors zum indischen Film „COLORS“). Kein passender Treffer → die Recherche-Runde übernimmt.

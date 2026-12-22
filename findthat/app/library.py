@@ -189,7 +189,7 @@ class LibraryRoutes:
         app.router.add_post("/api/lib/episode", self.episode)
 
     # ---------- Eintrag „Filme“ in der HA-Seitenleiste ----------
-    async def ensure_panel(self, ingress_entry: str) -> None:
+    async def ensure_panel(self, ingress_entry: str, slug: str = "") -> None:
         """Legt ein Dashboard „Filme“ an, das die Filme-Seite zeigt (eigene Karte, Datei unter /local)."""
         try:
             www = HA_CONFIG / "www" / "findthat"
@@ -197,7 +197,8 @@ class LibraryRoutes:
                 log.info("Filme-Seitenleiste: kein Zugriff auf den HA-Konfigordner")
                 return
             www.mkdir(parents=True, exist_ok=True)
-            js = CARD_SRC.read_text().replace("__INGRESS__", ingress_entry.rstrip("/"))
+            js = (CARD_SRC.read_text().replace("__INGRESS__", ingress_entry.rstrip("/"))
+                  .replace("__SLUG__", slug))
             (www / "filme-card.js").write_text(js)
             version = hashlib.md5(js.encode()).hexdigest()[:8]
             url = f"/local/findthat/filme-card.js?v={version}"

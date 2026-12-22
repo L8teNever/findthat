@@ -472,7 +472,7 @@ class App:
             async with self.session.get(f"{SUPERVISOR_API}/addons/self/info", headers=self._auth()) as r:
                 info = (await r.json()).get("data", {})
             if info.get("ingress_entry"):
-                asyncio.create_task(self.library.ensure_panel(info["ingress_entry"]))
+                asyncio.create_task(self.library.ensure_panel(info["ingress_entry"], info.get("slug", "")))
             else:
                 log.warning("Filme-Seitenleiste: keine Ingress-Adresse vom Supervisor (%s)", sorted(info)[:20])
             if info and not info.get("ingress_panel"):

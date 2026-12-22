@@ -1,5 +1,5 @@
 name: FindThat
-version: "0.18.1"
+version: "0.18.2"
 slug: findthat
 description: Teile TikToks, Reels und Links an Home Assistant und finde sie auf einer eigenen Seite wieder.
 url: https://github.com/L8teNever/findthat
@@ -15,6 +15,7 @@ ingress: true
 ingress_port: 8099
 panel_icon: mdi:bookmark-box-multiple
 panel_title: FindThat
+panel_admin: false
 options:
   open_app: true
   notify_service: ""
