@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+- Neues Design im Stil des Home-Assistant-Dashboards, übernimmt das aktive HA-Theme.
+- Einträge nach Plattform gruppiert, Kacheln mit Vorschaubild, Aktionen im Mehr-Menü.
+
 ## 0.2.2
 - Fix: Handy wird über die mobile_app-Kennung erkannt, App öffnet sich.
 

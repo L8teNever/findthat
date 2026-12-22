@@ -5,148 +5,247 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FindThat</title>
 <style>
+  /* Standardwerte = HA-Dark; werden beim Laden durch das aktive HA-Theme ersetzt */
   :root {
-    --bg: #f4f5f7; --card: #fff; --text: #1c1f24; --muted: #6b7280; --line: #e5e7eb;
-    --accent: #03a9f4; --done: #10b981; --danger: #ef4444;
+    --bg: #111111; --card: #1c1c1c; --border: #2b2b2b; --text: #e1e1e1; --muted: #9b9b9b;
+    --primary: #03a9f4; --btn: rgba(255,255,255,.06); --radius: 12px;
   }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #111318; --card: #1c1f26; --text: #e8eaed; --muted: #9aa0a6; --line: #2c313a; }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #fafafa; --card: #ffffff; --border: #e0e0e0; --text: #212121; --muted: #727272; --btn: rgba(0,0,0,.05); }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
-  header { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 16px 20px 10px; border-bottom: 1px solid var(--line); }
-  h1 { margin: 0 0 10px; font-size: 22px; }
-  h1 span { color: var(--muted); font-weight: 400; font-size: 15px; margin-left: 6px; }
-  .bar { display: flex; gap: 8px; flex-wrap: wrap; }
-  input, select, button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
-  input[type=search] { flex: 1; min-width: 160px; }
-  button { cursor: pointer; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
-  .chip { padding: 4px 12px; border-radius: 999px; font-size: 13px; }
-  .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-  main { padding: 16px 20px 40px; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
-  .card.done { opacity: .55; }
-  .thumb { display: block; aspect-ratio: 9 / 12; background: var(--line) center / cover no-repeat; position: relative; }
-  .thumb.none { display: flex; align-items: center; justify-content: center; font-size: 40px; color: var(--muted); text-decoration: none; }
-  .badge { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,.65); color: #fff; font-size: 12px; padding: 3px 8px; border-radius: 999px; }
-  .body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
-  .title { font-weight: 600; font-size: 14px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
-  .meta { color: var(--muted); font-size: 12px; }
-  .note { width: 100%; font-size: 13px; padding: 6px 8px; }
-  .actions { display: flex; gap: 6px; margin-top: auto; }
-  .actions button { flex: 1; padding: 6px; font-size: 13px; }
-  .actions .del { flex: 0; color: var(--danger); }
-  .empty { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 60px 20px; line-height: 1.6; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: Roboto, "Noto Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  svg { width: 24px; height: 24px; fill: currentColor; flex: none; }
+
+  .wrap { padding: 8px; }
+  .topbar { display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 0 8px 0 20px; background: var(--card); border-radius: var(--radius); margin-bottom: 8px; }
+  .topbar h1 { margin: 0; font-size: 20px; font-weight: 400; flex: 1; white-space: nowrap; }
+  .topbar h1 small { color: var(--muted); font-size: 14px; margin-left: 8px; }
+  .iconbtn { width: 48px; height: 48px; border: 0; border-radius: 50%; background: none; color: var(--text); display: grid; place-items: center; cursor: pointer; }
+  .iconbtn:hover, .iconbtn.on { background: var(--btn); }
+  .iconbtn.on { color: var(--primary); }
+  .field { flex: 1; display: none; height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; outline: none; min-width: 0; }
+  .field:focus { border-color: var(--primary); }
+  .field.show { display: block; }
+  .topbar.searching h1 { display: none; }
+
+  .tabs { display: flex; gap: 8px; padding: 8px 12px 0; }
+  .tab { border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 18px; padding: 6px 14px; font: inherit; font-size: 14px; cursor: pointer; }
+  .tab.on { background: color-mix(in srgb, var(--primary) 20%, transparent); border-color: transparent; color: var(--primary); font-weight: 500; }
+
+  main { display: grid; gap: 8px 32px; padding: 8px 24px 32px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); align-items: start; }
+  section h2 { display: flex; align-items: center; gap: 10px; margin: 18px 4px 10px; font-size: 18px; font-weight: 400; }
+  section h2 svg { width: 20px; height: 20px; }
+  section h2 span { color: var(--muted); font-size: 14px; }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+
+  .tile { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 8px 10px 8px 8px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); }
+  .tile.done { opacity: .5; }
+  .thumb { width: 48px; height: 48px; border-radius: 10px; flex: none; display: grid; place-items: center; background: var(--c-bg) center / cover no-repeat; color: var(--c); text-decoration: none; }
+  .info { flex: 1; min-width: 0; text-decoration: none; color: inherit; }
+  .name { font-size: 14px; font-weight: 500; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sub { font-size: 12px; color: var(--muted); line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sub.note { color: var(--text); opacity: .8; }
+  .btns { display: flex; gap: 8px; flex: none; }
+  .btn { width: 40px; height: 40px; border: 0; border-radius: 10px; background: var(--btn); color: var(--text); display: grid; place-items: center; cursor: pointer; }
+  .btn svg { width: 20px; height: 20px; pointer-events: none; }
+  .btn.active { background: color-mix(in srgb, var(--primary) 25%, transparent); color: var(--primary); }
+  .menu { display: none; gap: 8px; }
+  .tile.open .menu { display: flex; }
+  .tile.open .info { visibility: hidden; }
+  .tile.open .btns { position: absolute; right: 10px; }
+  .tile { position: relative; }
+  @media (max-width: 500px) { main { padding: 4px 8px 24px; } }
+
+  .empty { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 80px 20px; line-height: 1.7; }
+  .empty svg { width: 48px; height: 48px; opacity: .5; }
 </style>
 </head>
 <body>
-<header>
-  <h1>FindThat <span id="count"></span></h1>
-  <div class="bar">
-    <input type="search" id="q" placeholder="Suchen …">
-    <select id="show">
-      <option value="open">Offen</option>
-      <option value="all">Alle</option>
-      <option value="done">Erledigt</option>
-    </select>
+<div class="wrap">
+  <div class="topbar" id="topbar">
+    <h1>FindThat <small id="count"></small></h1>
+    <input class="field" id="q" type="search" placeholder="Suchen …" autocomplete="off">
+    <form id="addForm" style="display:contents"><input class="field" id="newUrl" type="url" placeholder="Link einfügen und Enter …"></form>
+    <button class="iconbtn" id="addBtn" title="Link hinzufügen"></button>
+    <button class="iconbtn" id="searchBtn" title="Suchen"></button>
   </div>
-  <form class="bar" id="addForm" style="margin-top:8px">
-    <input type="search" id="newUrl" placeholder="Link einfügen …" style="flex:1">
-    <button class="primary" type="submit">Speichern</button>
-  </form>
-  <div class="chips" id="chips"></div>
-</header>
+  <div class="tabs" id="tabs">
+    <button class="tab on" data-show="open">Offen</button>
+    <button class="tab" data-show="done">Erledigt</button>
+    <button class="tab" data-show="all">Alle</button>
+  </div>
+</div>
 <main id="list"></main>
 
 <script>
-const ICONS = { tiktok: "🎵", instagram: "📸", youtube: "▶️", reddit: "👽", x: "✖️", facebook: "📘", pinterest: "📌", web: "🔗" };
-const NAMES = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube", reddit: "Reddit", x: "X", facebook: "Facebook", pinterest: "Pinterest", web: "Web" };
-let items = [], platform = "alle";
+// Material Design Icons (wie in Home Assistant)
+const MDI = {
+  bookmark: "M17,3H7A2,2 0 0,0 5,5V21L12,18L19,21V5C19,3.89 18.1,3 17,3Z",
+  search: "M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z",
+  plus: "M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z",
+  close: "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z",
+  check: "M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z",
+  delete: "M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z",
+  pencil: "M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z",
+  refresh: "M17.65,6.35C16.2,4.9 14.21,4 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C15.73,20 18.84,17.45 19.73,14H17.65C16.83,16.33 14.61,18 12,18A6,6 0 0,1 6,12A6,6 0 0,1 12,6C13.66,6 15.14,6.69 16.22,7.78L13,11H20V4L17.65,6.35Z",
+  dots: "M12,16A2,2 0 0,1 14,18A2,2 0 0,1 12,20A2,2 0 0,1 10,18A2,2 0 0,1 12,16M12,10A2,2 0 0,1 14,12A2,2 0 0,1 12,14A2,2 0 0,1 10,12A2,2 0 0,1 12,10M12,4A2,2 0 0,1 14,6A2,2 0 0,1 12,8A2,2 0 0,1 10,6A2,2 0 0,1 12,4Z",
+  music: "M12 3V13.55C11.41 13.21 10.73 13 10 13C7.79 13 6 14.79 6 17S7.79 21 10 21 14 19.21 14 17V7H18V3H12Z",
+  camera: "M4,4H7L9,2H15L17,4H20A2,2 0 0,1 22,6V18A2,2 0 0,1 20,20H4A2,2 0 0,1 2,18V6A2,2 0 0,1 4,4M12,7A5,5 0 0,0 7,12A5,5 0 0,0 12,17A5,5 0 0,0 17,12A5,5 0 0,0 12,7M12,9A3,3 0 0,1 15,12A3,3 0 0,1 12,15A3,3 0 0,1 9,12A3,3 0 0,1 12,9Z",
+  play: "M8,5.14V19.14L19,12.14L8,5.14Z",
+  link: "M3.9,12C3.9,10.29 5.29,8.9 7,8.9H11V7H7A5,5 0 0,0 2,12A5,5 0 0,0 7,17H11V15.1H7C5.29,15.1 3.9,13.71 3.9,12M8,13H16V11H8V13M17,7H13V8.9H17C18.71,8.9 20.1,10.29 20.1,12C20.1,13.71 18.71,15.1 17,15.1H13V17H17A5,5 0 0,0 22,12A5,5 0 0,0 17,7Z",
+  pin: "M16,12V4H17V2H7V4H8V12L6,14V16H11.2V22H12.8V16H18V14L16,12Z",
+  chat: "M20,2H4A2,2 0 0,0 2,4V22L6,18H20A2,2 0 0,0 22,16V4A2,2 0 0,0 20,2Z",
+};
+const svg = (n) => `<svg viewBox="0 0 24 24"><path d="${MDI[n]}"/></svg>`;
 
+const PLATFORMS = {
+  tiktok:    { name: "TikTok",    icon: "music",  color: "#ff2d6f" },
+  instagram: { name: "Instagram", icon: "camera", color: "#ab47bc" },
+  youtube:   { name: "YouTube",   icon: "play",   color: "#f44336" },
+  reddit:    { name: "Reddit",    icon: "chat",   color: "#ff9800" },
+  x:         { name: "X",         icon: "chat",   color: "#9e9e9e" },
+  facebook:  { name: "Facebook",  icon: "chat",   color: "#2196f3" },
+  pinterest: { name: "Pinterest", icon: "pin",    color: "#e91e63" },
+  web:       { name: "Web",       icon: "link",   color: "#009688" },
+};
+const P = (k) => PLATFORMS[k] || PLATFORMS.web;
+
+let items = [], show = "open", openTile = null;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const when = (t) => new Date(t * 1000).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+function when(t) {
+  const d = new Date(t * 1000), now = new Date();
+  const time = d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === now.toDateString()) return `Heute ${time}`;
+  if (new Date(now - 864e5).toDateString() === d.toDateString()) return `Gestern ${time}`;
+  return d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }) + " " + time;
+}
+
+// Farben vom aktiven Home-Assistant-Theme übernehmen (Ingress läuft auf derselben Origin)
+function adoptTheme() {
+  try {
+    const host = parent.document.querySelector("home-assistant") || parent.document.documentElement;
+    const cs = parent.getComputedStyle(host);
+    const v = (n) => cs.getPropertyValue(n).trim();
+    const map = {
+      "--bg": v("--primary-background-color"),
+      "--card": v("--ha-card-background") || v("--card-background-color"),
+      "--border": v("--ha-card-border-color") || v("--divider-color"),
+      "--text": v("--primary-text-color"),
+      "--muted": v("--secondary-text-color"),
+      "--primary": v("--primary-color"),
+      "--radius": v("--ha-card-border-radius"),
+    };
+    for (const [k, val] of Object.entries(map)) if (val) document.documentElement.style.setProperty(k, val);
+  } catch (e) { /* außerhalb von HA geöffnet */ }
+}
 
 async function api(path, opts = {}) {
   const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
   return r.json();
 }
+async function load() { try { items = await api("api/items"); render(); } catch (e) { console.error(e); } }
 
-async function load() {
-  try { items = await api("api/items"); render(); } catch (e) { console.error(e); }
+function tile(i) {
+  const p = P(i.platform), link = esc(i.final_url || i.url);
+  const style = `--c:${p.color};--c-bg:${i.thumb ? `url('api/thumb/${i.id}')` : `color-mix(in srgb, ${p.color} 20%, transparent)`}`;
+  const sub = [i.author && "@" + esc(i.author), when(i.time), i.status === "lädt" && "lädt …"].filter(Boolean).join(" · ");
+  return `<div class="tile ${i.done ? "done" : ""} ${openTile === i.id ? "open" : ""}" data-id="${i.id}">
+    <a class="thumb" href="${link}" target="_blank" rel="noopener" style="${style}">${i.thumb ? "" : svg(p.icon)}</a>
+    <a class="info" href="${link}" target="_blank" rel="noopener">
+      <div class="name">${esc(i.title || i.shared_text || i.url)}</div>
+      ${i.note ? `<div class="sub note">${esc(i.note)}</div>` : ""}
+      <div class="sub">${sub}</div>
+    </a>
+    <div class="btns">
+      <div class="menu">
+        <button class="btn" data-act="note" title="Notiz">${svg("pencil")}</button>
+        <button class="btn" data-act="refresh" title="Neu laden">${svg("refresh")}</button>
+        <button class="btn" data-act="del" title="Löschen">${svg("delete")}</button>
+      </div>
+      <button class="btn more" data-act="more" title="Mehr">${svg(openTile === i.id ? "close" : "dots")}</button>
+      <button class="btn ${i.done ? "active" : ""}" data-act="done" title="${i.done ? "Wieder offen" : "Erledigt"}">${svg("check")}</button>
+    </div>
+  </div>`;
 }
 
 function render() {
   const q = $("q").value.toLowerCase().trim();
-  const show = $("show").value;
-  const platforms = [...new Set(items.map((i) => i.platform))];
-  $("chips").innerHTML = ["alle", ...platforms].map((p) =>
-    `<button class="chip ${p === platform ? "on" : ""}" data-p="${p}">${p === "alle" ? "Alle" : ICONS[p] + " " + NAMES[p]}</button>`).join("");
-
   const list = items.filter((i) =>
-    (platform === "alle" || i.platform === platform) &&
     (show === "all" || (show === "done") === !!i.done) &&
     (!q || [i.title, i.author, i.url, i.note, i.shared_text, i.description].join(" ").toLowerCase().includes(q)));
-
   $("count").textContent = `${items.filter((i) => !i.done).length} offen`;
+
   if (!list.length) {
-    $("list").innerHTML = `<div class="empty">${items.length ? "Nichts gefunden." :
-      "Noch nichts gespeichert.<br>Teile ein TikTok oder einen Link an die <b>Home Assistant</b> App – er taucht dann hier auf."}</div>`;
+    $("list").innerHTML = `<div class="empty">${svg("bookmark")}<br>${items.length ? "Hier ist nichts." :
+      "Noch nichts gespeichert.<br>Teile ein TikTok oder einen Link an die Home Assistant App."}</div>`;
     return;
   }
-  $("list").innerHTML = list.map((i) => {
-    const link = esc(i.final_url || i.url);
-    const thumb = i.thumb
-      ? `<a class="thumb" href="${link}" target="_blank" rel="noopener" style="background-image:url('api/thumb/${i.id}')"><span class="badge">${ICONS[i.platform]} ${NAMES[i.platform]}</span></a>`
-      : `<a class="thumb none" href="${link}" target="_blank" rel="noopener">${ICONS[i.platform]}</a>`;
-    return `<div class="card ${i.done ? "done" : ""}">
-      ${thumb}
-      <div class="body">
-        <div class="title">${esc(i.title || i.shared_text || i.url)}</div>
-        <div class="meta">${i.author ? "@" + esc(i.author) + " · " : ""}${when(i.time)}${i.device ? " · " + esc(i.device) : ""}${i.status === "lädt" ? " · lädt …" : ""}</div>
-        <input class="note" data-id="${i.id}" placeholder="Notiz …" value="${esc(i.note)}">
-        <div class="actions">
-          <button data-act="done" data-id="${i.id}">${i.done ? "↩︎ Offen" : "✓ Erledigt"}</button>
-          <button data-act="refresh" data-id="${i.id}" title="Neu laden">⟳</button>
-          <button class="del" data-act="del" data-id="${i.id}" title="Löschen">🗑</button>
-        </div>
-      </div>
-    </div>`;
-  }).join("");
+  const groups = {};
+  for (const i of list) (groups[i.platform] ||= []).push(i);
+  $("list").innerHTML = Object.entries(groups)
+    .sort((a, b) => b[1].length - a[1].length)
+    .map(([k, arr]) => `<section>
+      <h2><span style="color:${P(k).color};display:flex">${svg(P(k).icon)}</span>${P(k).name} <span>${arr.length}</span></h2>
+      <div class="list">${arr.map(tile).join("")}</div>
+    </section>`).join("");
 }
 
-$("chips").addEventListener("click", (e) => { const p = e.target.dataset.p; if (p) { platform = p; render(); } });
+// Kopfleiste
+$("addBtn").innerHTML = svg("plus");
+$("searchBtn").innerHTML = svg("search");
+function toggleField(which) {
+  const field = which === "q" ? $("q") : $("newUrl");
+  const other = which === "q" ? $("newUrl") : $("q");
+  const opening = !field.classList.contains("show");
+  other.classList.remove("show");
+  field.classList.toggle("show", opening);
+  $("topbar").classList.toggle("searching", opening);
+  $("searchBtn").classList.toggle("on", opening && which === "q");
+  $("addBtn").classList.toggle("on", opening && which === "url");
+  $("searchBtn").innerHTML = svg(opening && which === "q" ? "close" : "search");
+  $("addBtn").innerHTML = svg(opening && which === "url" ? "close" : "plus");
+  if (opening) field.focus(); else if (which === "q") { field.value = ""; render(); }
+}
+$("searchBtn").onclick = () => toggleField("q");
+$("addBtn").onclick = () => toggleField("url");
 $("q").addEventListener("input", render);
-$("show").addEventListener("change", render);
-
-$("list").addEventListener("click", async (e) => {
-  const { act, id } = e.target.dataset;
-  if (!act) return;
-  const item = items.find((i) => i.id === id);
-  if (act === "done") await api(`api/items/${id}`, { method: "PATCH", body: JSON.stringify({ done: !item.done }) });
-  if (act === "refresh") await api(`api/items/${id}/refresh`, { method: "POST" });
-  if (act === "del" && confirm("Wirklich löschen?")) await api(`api/items/${id}`, { method: "DELETE" });
-  load();
-});
-
-$("list").addEventListener("change", async (e) => {
-  if (!e.target.classList.contains("note")) return;
-  await api(`api/items/${e.target.dataset.id}`, { method: "PATCH", body: JSON.stringify({ note: e.target.value }) });
-  load();
-});
-
 $("addForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const url = $("newUrl").value.trim();
   if (!url) return;
-  try { await api("api/items", { method: "POST", body: JSON.stringify({ url }) }); $("newUrl").value = ""; load(); }
+  try { await api("api/items", { method: "POST", body: JSON.stringify({ url }) }); $("newUrl").value = ""; toggleField("url"); load(); }
   catch (err) { alert(err.message); }
 });
+$("tabs").addEventListener("click", (e) => {
+  if (!e.target.dataset.show) return;
+  show = e.target.dataset.show;
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t === e.target));
+  render();
+});
 
-// Neue Links erscheinen automatisch; beim Tippen nicht neu zeichnen
+// Aktionen
+$("list").addEventListener("click", async (e) => {
+  const act = e.target.dataset?.act;
+  if (!act) return;
+  const id = e.target.closest(".tile").dataset.id;
+  const item = items.find((i) => i.id === id);
+  if (act === "more") { openTile = openTile === id ? null : id; return render(); }
+  if (act === "done") await api(`api/items/${id}`, { method: "PATCH", body: JSON.stringify({ done: !item.done }) });
+  if (act === "refresh") await api(`api/items/${id}/refresh`, { method: "POST" });
+  if (act === "note") {
+    const note = prompt("Notiz", item.note || "");
+    if (note === null) return;
+    await api(`api/items/${id}`, { method: "PATCH", body: JSON.stringify({ note }) });
+  }
+  if (act === "del") { if (!confirm("Wirklich löschen?")) return; await api(`api/items/${id}`, { method: "DELETE" }); }
+  openTile = null;
+  load();
+});
+
+adoptTheme();
 setInterval(() => { if (!document.activeElement?.matches("input")) load(); }, 4000);
 load();
 </script>
