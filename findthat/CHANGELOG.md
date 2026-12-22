@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.4
+- Serien und Animes: Auch auf der Detailseite eines TikToks gibt es jetzt die Folgen-Liste. Du kannst einzelne Folgen oder ganze Staffeln als gesehen abhaken, genau wie auf der Filme-Seite.
+- Animes, die gerade noch laufen, bekommen eine Folgen-Liste mit allen schon erschienenen Folgen. Vorher gab es bei offener Folgenzahl gar keine.
+
 ## 0.14.3
 - Die Scan-Ansicht während der Erkennung füllt jetzt genau den Bildschirm: nichts zum Scrollen, das Bild passt sich der Bildschirmgröße an. Die Karte „Original auf TikTok“ und die grauen Platzhalter-Balken sind dort weg.
 

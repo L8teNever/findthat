@@ -242,7 +242,7 @@ def text_is_enough(guess: dict) -> bool:
 # ---------- AniList: Anime-Datenbank (kostenlos, ohne Schlüssel) ----------
 ANILIST = "https://graphql.anilist.co"
 ANILIST_QUERY = """query ($q: String) { Page(perPage: 6) { media(search: $q, type: ANIME) {
-  id siteUrl format episodes seasonYear startDate { year } averageScore genres synonyms
+  id siteUrl format episodes nextAiringEpisode { episode } seasonYear startDate { year } averageScore genres synonyms
   title { romaji english native } coverImage { extraLarge large } description(asHtml: false) } } }"""
 
 
@@ -290,6 +290,8 @@ def anilist_media(a: dict) -> dict:
     desc = re.sub(r"<[^>]+>|\(Source:[^)]*\)", "", a.get("description") or "").strip()
     year = (a.get("startDate") or {}).get("year") or a.get("seasonYear")
     cover = a.get("coverImage") or {}
+    nxt = (a.get("nextAiringEpisode") or {}).get("episode") or 0
+    eps = a.get("episodes") or (nxt - 1 if nxt > 1 else 0)
     return {
         "tmdb_id": None, "anilist_id": a.get("id"), "source": "anilist",
         "type": "movie" if a.get("format") == "MOVIE" else "tv",
@@ -300,9 +302,9 @@ def anilist_media(a: dict) -> dict:
         "rating": round((a.get("averageScore") or 0) / 10, 1),
         "anime": True, "genres": (a.get("genres") or [])[:3],
         "seasons": None, "runtime": None,
-        # AniList kennt keine Staffeln – die Folgen zählen wir als eine Staffel
-        "season_list": [{"n": 1, "name": "Folgen", "episodes": a.get("episodes")}]
-                       if a.get("episodes") and a.get("format") != "MOVIE" else [],
+        # AniList kennt keine Staffeln – die Folgen zählen wir als eine Staffel.
+        # Läuft der Anime noch, ist die Gesamtzahl oft offen: dann die schon erschienenen Folgen
+        "season_list": [{"n": 1, "name": "Folgen", "episodes": eps}] if eps and a.get("format") != "MOVIE" else [],
         "flatrate": [], "free": [], "rent": [], "buy": [],
         "watch_link": a.get("siteUrl") or "",
     }

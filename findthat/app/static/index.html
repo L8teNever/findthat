@@ -953,6 +953,7 @@ function filmHtml(i) {
     ${libActs(m)}
     <div class="fsec"><h4>Wo streamen?</h4>${provHtml(m)}</div>
     ${m.overview ? `<div class="fsec"><h4>Worum geht's?</h4><div class="ov">${esc(m.overview)}</div></div>` : ""}
+    ${seasonsHtml(m, mediaKey(m))}
     </div></div>`;
 }
 
@@ -972,7 +973,7 @@ function updateFilm() {
     const tmp = document.createElement("div");
     tmp.innerHTML = html;
     old.querySelector(".bs-steps").replaceWith(tmp.querySelector(".bs-steps"));
-  } else box.innerHTML = html;
+  } else { box.innerHTML = html; box.querySelectorAll(".season").forEach(seasonHead); }
   const scanning = html.startsWith('<div class="bigscan">'), d = $("detail");
   if (scanning !== d.classList.contains("scanning")) { d.classList.toggle("scanning", scanning); d.scrollTop = 0; }
   $("dTitle").textContent = i.media?.title || (i.analysis_status === "ok" && i.analysis?.title) || P(i.platform).name;
@@ -1393,7 +1394,7 @@ function refreshLibUI() {
   document.querySelectorAll(".libacts").forEach((el) => { el.innerHTML = libActsInner(el.dataset.key); });
   document.querySelectorAll("#detail .season").forEach((el) => {
     seasonHead(el);
-    const eps = seasonEps[`${libKey}|${el.dataset.n}`];
+    const eps = seasonEps[`${seasonKey(el)}|${el.dataset.n}`];
     if (el.open && eps) renderEps(el, eps);
   });
   if (FILME) renderFilme();
@@ -1514,7 +1515,6 @@ async function fetchTitle(key, force) {
 function titleHtml(m, loading = false) {
   const blur = m.poster ? `<div class="bgblur" style="background-image:url('${esc(m.poster)}')"></div>` : "";
   const img = (cls) => m.poster ? `<img class="${cls}" src="${esc(m.poster)}" alt="" onerror="this.remove()">` : "";
-  const seasons = m.season_list || [];
   return `<div class="flay">
     <aside class="fside">${img("bigposter")}</aside>
     <div class="fmain">
@@ -1526,21 +1526,28 @@ function titleHtml(m, loading = false) {
       <div class="libacts" data-key="${esc(libKey)}">${libActsInner(libKey)}</div>
       <div class="fsec"><h4>Wo streamen?</h4>${loading ? `<div class="skel" style="width:60%"></div><div class="skel" style="width:40%"></div>` : provHtml(m)}</div>
       ${m.overview ? `<div class="fsec"><h4>Worum geht's?</h4><div class="ov">${esc(m.overview)}</div></div>` : ""}
-      ${seasons.length ? `<div class="fsec"><h4>Folgen</h4>${seasons.map((s) => `<details class="season" data-n="${s.n}" data-total="${s.episodes || 0}">
-          <summary><span class="sn">${esc(s.name || `Staffel ${s.n}`)}</span><span class="sc"></span></summary>
-          <div class="eps"><div class="skel" style="width:70%"></div></div></details>`).join("")}</div>` : ""}
+      ${seasonsHtml(m, libKey)}
     </div></div>`;
 }
+// Staffeln/Folgen zum Abhaken (Filme-Seite und Detailseite eines TikToks)
+function seasonsHtml(m, key) {
+  const seasons = (m?.season_list || []).filter((s) => s.episodes || s.n);
+  if (!key || m.type !== "tv" || !seasons.length) return "";
+  return `<div class="fsec" data-skey="${esc(key)}"><h4>Folgen</h4>${seasons.map((s) => `<details class="season" data-n="${s.n}" data-total="${s.episodes || 0}">
+      <summary><span class="sn">${esc(s.name || `Staffel ${s.n}`)}</span><span class="sc"></span></summary>
+      <div class="eps"><div class="skel" style="width:70%"></div></div></details>`).join("")}</div>`;
+}
+const seasonKey = (el) => el.closest("[data-skey]")?.dataset.skey || libKey;
 // Zähler „3/12“ neben der Staffel
 function seasonHead(el) {
-  const key = libKey, n = el.dataset.n, total = +el.dataset.total, l = myList();
+  const key = seasonKey(el), n = el.dataset.n, total = +el.dataset.total, l = myList();
   const done = l.seen[key] ? total : (l.eps[key] || []).filter((x) => x.split("x")[0] === n).length;
   const sc = el.querySelector(".sc");
   sc.textContent = total ? `${done}/${total}` : done ? `${done} gesehen` : "";
   sc.classList.toggle("full", !!total && done >= total);
 }
 function renderEps(el, eps) {
-  const key = libKey, n = el.dataset.n, l = myList(), all = !!l.seen[key];
+  const key = seasonKey(el), n = el.dataset.n, l = myList(), all = !!l.seen[key];
   const have = new Set(l.eps[key] || []);
   const oth = Object.entries(lib.lists).filter(([u]) => u !== lib.me);
   const ids = eps.map((e) => `${n}x${e.n}`), full = all || ids.every((i) => have.has(i));
@@ -1556,7 +1563,7 @@ function renderEps(el, eps) {
   seasonHead(el);
 }
 async function loadSeason(el) {
-  const key = libKey, n = +el.dataset.n, total = +el.dataset.total, ck = `${key}|${n}`;
+  const key = seasonKey(el), n = +el.dataset.n, total = +el.dataset.total, ck = `${key}|${n}`;
   if (!seasonEps[ck]) {
     let eps = [];
     try { eps = await api(`api/lib/season?key=${enc(key)}&n=${n}`); } catch (e) { console.error(e); }
@@ -1564,7 +1571,7 @@ async function loadSeason(el) {
     if (!Array.isArray(eps) || !eps.length) eps = Array.from({ length: total }, (_, i) => ({ n: i + 1 }));
     seasonEps[ck] = eps;
   }
-  if (libKey === key) renderEps(el, seasonEps[ck]);
+  if (el.isConnected) renderEps(el, seasonEps[ck]);
 }
 $("detail").addEventListener("toggle", (e) => {
   if (e.target.matches?.(".season") && e.target.open) loadSeason(e.target);
@@ -1572,7 +1579,7 @@ $("detail").addEventListener("toggle", (e) => {
 $("detail").addEventListener("click", async (e) => {
   const ep = e.target.closest(".ep"), sall = e.target.closest("[data-sall]");
   if (!ep && !sall) return;
-  const el = e.target.closest(".season"), key = libKey, n = el.dataset.n;
+  const el = e.target.closest(".season"), key = seasonKey(el), n = el.dataset.n;
   const eps = seasonEps[`${key}|${n}`] || [], ids = eps.map((x) => `${n}x${x.n}`);
   const l = myList(), have = new Set(l.eps[key] || []);
   let send, on;
