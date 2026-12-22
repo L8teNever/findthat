@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.1
+- Am Handy kein blauer Markier-Kasten mehr beim Antippen von Karten, Knöpfen und Logos.
+
 ## 0.9.0
 - Echte Anbieter-Logos und Direktlinks über JustWatch: Antippen öffnet den Film direkt bei Netflix, Prime Video usw., ohne Umweg über TMDB.
 - Sky wird nicht mehr mit WOW zusammengelegt. DVD-/Buchläden fliegen raus, Kanäle und Werbe-Tarife zählen zum Hauptanbieter.

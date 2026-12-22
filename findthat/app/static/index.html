@@ -13,7 +13,11 @@
   @media (prefers-color-scheme: light) {
     :root { --bg: #fafafa; --card: #ffffff; --border: #e0e0e0; --text: #212121; --muted: #727272; --btn: rgba(0,0,0,.05); }
   }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  /* kein blauer Markier-Kasten beim Antippen am Handy */
+  button, a, .tile, .cover, .info, .pv, .opt, .tab, .pill, .iconbtn, .btn, .src, .svc button { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  button:focus, a:focus { outline: none; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   html, body { margin: 0; background: var(--bg); color: var(--text); font-family: Roboto, "Noto Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
   svg { width: 24px; height: 24px; fill: currentColor; flex: none; }
 
