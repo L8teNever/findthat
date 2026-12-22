@@ -18,6 +18,19 @@ Eine Automation brauchst du nicht. Das Add-on hört selbst auf das Event `mobile
 | --- | --- |
 | `open_app` | Standard an. Öffnet nach dem Teilen die App auf dem Handy, von dem geteilt wurde (nur Android). |
 | `notify_service` | Optional. Benachrichtigung nach dem Speichern, z. B. `notify.mobile_app_pixel_8`. |
+| `tmdb_api_key` | Schlüssel von themoviedb.org (Einstellungen → API). API-Key (v3) oder Lese-Token (v4) gehen beide. Ohne ihn gibt es nur den Namen, kein Cover und keine Streaming-Infos. |
+| `tmdb_region` | Land für die Streaming-Anbieter, Standard `DE`. |
+| `claude_model` | Modell für die Erkennung, Standard `haiku`. |
+
+## Film-Erkennung mit Claude
+
+1. Oben rechts auf das Terminal-Symbol tippen.
+2. `claude` eingeben, „Claude account with subscription“ wählen.
+3. Den angezeigten Link öffnen, anmelden, den Code ins Terminal einfügen. Danach `/exit`.
+
+Der Login liegt in `/data` und bleibt bei Neustarts und Updates erhalten. Die Erkennung läuft über dein Claude-Abo, nicht über API-Kosten.
+Nach jedem geteilten Video lädt FindThat das Video, zieht 6 Standbilder heraus und lässt Claude Kommentare und Bilder abgleichen.
+Ältere Einträge werden nach dem Login automatisch nachgeholt.
 
 ## Auf der Seite
 

@@ -55,7 +55,8 @@
   .tile.open .info { visibility: hidden; }
   .tile.open .btns { position: absolute; right: 10px; }
   .tile { position: relative; }
-  @media (max-width: 500px) { main { padding: 4px 8px 24px; } }
+  #banners { padding: 0 24px; max-width: 800px; }
+  @media (max-width: 500px) { main { padding: 4px 8px 24px; } #banners { padding: 0 8px; } }
 
   .info { cursor: pointer; }
 
@@ -84,6 +85,65 @@
 
   .empty { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 80px 20px; line-height: 1.7; }
   .empty svg { width: 48px; height: 48px; opacity: .5; }
+
+  /* Film-Erkennung */
+  .chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin-top: 4px; padding: 2px 10px 2px 8px; border-radius: 999px; font-size: 12px; line-height: 20px; background: color-mix(in srgb, var(--primary) 16%, transparent); color: var(--primary); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .chip svg { width: 14px; height: 14px; flex: none; fill: currentColor; }
+  .chip.dim { background: var(--btn); color: var(--muted); }
+  .chip.busy { position: relative; color: var(--text); background: var(--btn); }
+  .chip.busy::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--primary) 35%, transparent), transparent); animation: sweep 1.6s infinite; }
+  .dot3 { display: inline-flex; gap: 3px; }
+  .dot3 i { width: 4px; height: 4px; border-radius: 50%; background: var(--primary); animation: bounce 1s infinite; }
+  .dot3 i:nth-child(2) { animation-delay: .15s; } .dot3 i:nth-child(3) { animation-delay: .3s; }
+  @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+  @keyframes bounce { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  .film { margin-top: 12px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; animation: fadeUp .35s ease; }
+  .film .top { position: relative; display: flex; gap: 16px; padding: 16px; }
+  .film .bgblur { position: absolute; inset: 0; background: center / cover no-repeat; filter: blur(40px) saturate(1.4); opacity: .22; transform: scale(1.3); pointer-events: none; }
+  .film .poster { position: relative; width: 112px; aspect-ratio: 2 / 3; flex: none; border-radius: 10px; background: var(--btn) center / cover no-repeat; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+  .film .main { position: relative; min-width: 0; flex: 1; }
+  .film .kicker { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--primary); font-weight: 600; }
+  .film h3 { margin: 4px 0 2px; font-size: 20px; font-weight: 500; line-height: 1.25; }
+  .film h3 span { color: var(--muted); font-weight: 400; }
+  .facts { font-size: 12px; color: var(--muted); }
+  .film .ov { font-size: 13.5px; line-height: 1.5; margin-top: 10px; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+  .film .ov.full { -webkit-line-clamp: unset; }
+  .film .why { padding: 10px 16px; font-size: 12.5px; line-height: 1.45; color: var(--muted); border-top: 1px solid var(--border); }
+  .film .why b { color: var(--text); font-weight: 500; }
+  .prov { padding: 12px 16px 14px; border-top: 1px solid var(--border); }
+  .prov .row { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+  .prov .lbl { width: 78px; flex: none; font-size: 12px; color: var(--muted); }
+  .prov .logos { display: flex; flex-wrap: wrap; gap: 8px; }
+  .prov img { width: 38px; height: 38px; border-radius: 9px; display: block; }
+  .prov .none { font-size: 13px; color: var(--muted); }
+  .film .actions { display: flex; gap: 8px; padding: 0 16px 14px; flex-wrap: wrap; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--btn); color: var(--text); font: inherit; font-size: 13px; text-decoration: none; cursor: pointer; }
+  .pill.pri { background: var(--primary); color: #fff; }
+  .pill svg { width: 16px; height: 16px; fill: currentColor; }
+  .frames { display: flex; gap: 6px; padding: 0 16px 16px; overflow-x: auto; }
+  .frames img { height: 84px; border-radius: 8px; flex: none; }
+
+  .scan { padding: 18px 16px; display: flex; gap: 16px; align-items: center; }
+  .scan .poster { position: relative; overflow: hidden; width: 84px; aspect-ratio: 2 / 3; border-radius: 10px; flex: none; background: var(--btn); }
+  .scan .poster::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--primary) 45%, transparent) 50%, transparent); animation: scanY 1.8s ease-in-out infinite; }
+  @keyframes scanY { from { transform: translateY(-100%); } to { transform: translateY(100%); } }
+  .scan .ring { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--btn); border-top-color: var(--primary); animation: spin .8s linear infinite; flex: none; }
+  .skel { height: 12px; border-radius: 6px; margin: 8px 0; background: linear-gradient(90deg, var(--btn) 25%, color-mix(in srgb, var(--btn) 60%, var(--text) 8%) 50%, var(--btn) 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; }
+  @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  .msg { padding: 16px; font-size: 13.5px; line-height: 1.5; }
+  .msg .actions { padding: 12px 0 0; }
+
+  .banner { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 8px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); font-size: 13.5px; line-height: 1.4; }
+  .banner svg { width: 22px; height: 22px; fill: var(--primary); flex: none; }
+  .banner div { flex: 1; }
+
+  #term { display: none; position: fixed; inset: 0; z-index: 20; background: var(--bg); flex-direction: column; }
+  #term.show { display: flex; }
+  #term iframe { flex: 1; border: 0; width: 100%; background: #111318; border-radius: var(--radius); }
+  #term .hint { font-size: 12.5px; color: var(--muted); padding: 0 12px 8px; line-height: 1.45; }
 </style>
 </head>
 <body>
@@ -94,6 +154,7 @@
     <form id="addForm" style="display:contents"><input class="field" id="newUrl" type="url" placeholder="Link einfügen und Enter …"></form>
     <button class="iconbtn" id="addBtn" title="Link hinzufügen"></button>
     <button class="iconbtn" id="searchBtn" title="Suchen"></button>
+    <button class="iconbtn" id="termBtn" title="Terminal (Claude)"></button>
   </div>
   <div class="tabs" id="tabs">
     <button class="tab on" data-show="open">Offen</button>
@@ -101,8 +162,17 @@
     <button class="tab" data-show="all">Alle</button>
   </div>
 </div>
+<div id="banners"></div>
 <main id="list"></main>
 <div id="detail"></div>
+<div id="term">
+  <div class="wrap" style="padding-bottom:0"><div class="topbar" style="padding-left:4px">
+    <button class="iconbtn" id="tBack" title="Zurück"></button>
+    <h1 style="font-size:18px">Terminal <small>Claude Code</small></h1>
+  </div></div>
+  <div class="hint" id="tHint"></div>
+  <div style="flex:1;display:flex;padding:0 8px 8px"><iframe id="tFrame" title="Terminal"></iframe></div>
+</div>
 
 <script>
 // Material Design Icons (wie in Home Assistant)
@@ -126,6 +196,11 @@ const MDI = {
   heart: "M12,21.35L10.55,20.03C5.4,15.36 2,12.27 2,8.5C2,5.41 4.42,3 7.5,3C9.24,3 10.91,3.81 12,4.83C13.09,3.81 14.76,3 16.5,3C19.58,3 22,5.41 22,8.5C22,12.27 18.6,15.36 13.45,20.03L12,21.35Z",
   comment: "M9,22A1,1 0 0,1 8,21V18H4A2,2 0 0,1 2,16V4C2,2.89 2.9,2 4,2H20A2,2 0 0,1 22,4V16A2,2 0 0,1 20,18H13.9L10.2,21.71C10,21.9 9.75,22 9.5,22V22H9Z",
   chat: "M20,2H4A2,2 0 0,0 2,4V22L6,18H20A2,2 0 0,0 22,16V4A2,2 0 0,0 20,2Z",
+  film: "M18,4L20,8H17L15,4H13L15,8H12L10,4H8L10,8H7L5,4H4A2,2 0 0,0 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V4H18Z",
+  console: "M20,19V7H4V19H20M20,3A2,2 0 0,1 22,5V19A2,2 0 0,1 20,21H4A2,2 0 0,1 2,19V5C2,3.89 2.9,3 4,3H20M13,17V15H18V17H13M9.58,13L5.57,9H8.4L11.7,12.3C12.09,12.69 12.09,13.33 11.7,13.72L8.42,17H5.59L9.58,13Z",
+  star: "M12,17.27L18.18,21L16.54,13.64L22,8.84L14.81,8.21L12,1.5L9.19,8.21L2,8.84L7.45,13.64L5.82,21L12,17.27Z",
+  alert: "M13,13H11V7H13M13,17H11V15H13M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z",
+  key: "M7,14A2,2 0 0,1 5,12A2,2 0 0,1 7,10A2,2 0 0,1 9,12A2,2 0 0,1 7,14M12.65,10C11.83,7.67 9.61,6 7,6A6,6 0 0,0 1,12A6,6 0 0,0 7,18C9.61,18 11.83,16.33 12.65,14H17V18H21V14H23V10H12.65Z",
 };
 const svg = (n) => `<svg viewBox="0 0 24 24"><path d="${MDI[n]}"/></svg>`;
 
@@ -176,7 +251,7 @@ async function api(path, opts = {}) {
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
   return r.json();
 }
-async function load() { try { items = await api("api/items"); render(); } catch (e) { console.error(e); } }
+async function load() { try { items = await api("api/items"); render(); updateFilm(); } catch (e) { console.error(e); } }
 
 function tile(i) {
   const p = P(i.platform), link = esc(i.final_url || i.url);
@@ -188,6 +263,7 @@ function tile(i) {
       <div class="name">${esc(i.title || i.shared_text || i.url)}</div>
       ${i.note ? `<div class="sub note">${esc(i.note)}</div>` : ""}
       <div class="sub">${sub}</div>
+      ${filmChip(i)}
     </div>
     <div class="btns">
       <div class="menu">
@@ -315,12 +391,15 @@ async function openDetail(id) {
           ${i.note ? `<div class="sub note">${esc(i.note)}</div>` : ""}
         </div>
       </div>
+      <div id="dFilm"></div>
       <div id="dComments"><div class="info-line">Kommentare werden geladen …</div></div>
     </div>`;
   d.classList.add("show");
   document.body.classList.add("detail-open");
   d.scrollTop = 0;
   $("dBack").onclick = closeDetail;
+  filmSig = "";
+  updateFilm();
   if (location.hash !== "#c") history.pushState(null, "", "#c");
 
   if (i.platform !== "tiktok") {
@@ -362,7 +441,158 @@ $("detail").addEventListener("click", (e) => {
   btn.dataset.n = n || btn.dataset.n;
 });
 
+
+// ---------- Film-Erkennung ----------
+let status = { claude_login: true, tmdb: true, terminal: true };
+const BUSY = ["wartet", "läuft"];
+const dots = `<span class="dot3"><i></i><i></i><i></i></span>`;
+
+function filmChip(i) {
+  const a = i.analysis_status, m = i.media, g = i.analysis || {};
+  if (!a) return "";
+  if (BUSY.includes(a)) return `<span class="chip busy">${svg("film")}Film wird gesucht ${dots}</span>`;
+  if (a === "ok" && (m || g.title)) {
+    const t = m ? m.title : g.title, y = m ? m.year : g.year;
+    return `<span class="chip">${svg("film")}${esc(t)}${y ? ` (${y})` : ""}</span>`;
+  }
+  if (a === "nicht_gefunden" && g.title) return `<span class="chip dim">${svg("film")}${esc(g.title)}?</span>`;
+  if (a === "kein_login") return `<span class="chip dim">${svg("key")}Claude nicht angemeldet</span>`;
+  return "";
+}
+
+function provRow(label, list) {
+  if (!list?.length) return "";
+  return `<div class="row"><div class="lbl">${label}</div><div class="logos">${list.map((p) =>
+    p.logo ? `<img src="${esc(p.logo)}" alt="${esc(p.name)}" title="${esc(p.name)}" loading="lazy">` : `<span class="pill">${esc(p.name)}</span>`).join("")}</div></div>`;
+}
+
+function framesHtml(i) {
+  if (!i.frames) return "";
+  return `<div class="frames">${Array.from({ length: i.frames }, (_, n) =>
+    `<img src="api/frame/${i.id}/${n + 1}?v=${Math.round(i.analysis_time || 0)}" loading="lazy" alt="">`).join("")}</div>`;
+}
+
+function filmHtml(i) {
+  const a = i.analysis_status, m = i.media, g = i.analysis || {};
+  const retry = `<button class="pill" data-film="retry">${svg("refresh")}Neu erkennen</button>`;
+  if (!a) return "";
+  if (BUSY.includes(a)) return `<div class="film"><div class="scan">
+      <div class="poster"></div>
+      <div style="flex:1;min-width:0">
+        <div style="display:flex;align-items:center;gap:10px"><div class="ring"></div><b style="font-weight:500">Film wird gesucht …</b></div>
+        <div class="facts" style="margin:6px 0 4px">${esc(i.analysis_step || "Einen Moment")}</div>
+        <div class="skel" style="width:70%"></div><div class="skel" style="width:90%"></div><div class="skel" style="width:55%"></div>
+      </div></div></div>`;
+  if (a === "kein_login") return `<div class="film"><div class="msg"><b>Claude ist noch nicht angemeldet.</b><br>
+      Öffne das Terminal, tippe <code>claude</code> und melde dich mit deinem Claude-Konto an. Danach wird der Film automatisch gesucht.
+      <div class="actions"><button class="pill pri" data-film="term">${svg("console")}Terminal öffnen</button>${retry}</div></div></div>`;
+  if (a === "fehler") return `<div class="film"><div class="msg"><b>Erkennung hat nicht geklappt.</b><br>
+      <span class="facts">${esc(i.analysis_step)}</span><div class="actions">${retry}</div></div></div>`;
+  if (a === "kein_film") return `<div class="film"><div class="msg"><b>Kein Film und keine Serie.</b><br>
+      <span class="facts">${esc(g.reason || "")}</span><div class="actions">${retry}</div></div>${framesHtml(i)}</div>`;
+
+  const why = g.reason ? `<div class="why"><b>Warum:</b> ${esc(g.reason)}${g.confidence ? ` · Sicherheit: ${esc(g.confidence)}` : ""}${g.frames_match === true ? " · Bilder passen" : g.frames_match === false ? " · Bilder passen nicht eindeutig" : ""}</div>` : "";
+  if (!m) return `<div class="film"><div class="top"><div class="poster"></div><div class="main">
+      <div class="kicker">${a === "nicht_gefunden" ? "Nicht bei TMDB gefunden" : "Erkannt"}</div>
+      <h3>${esc(g.title || "?")} ${g.year ? `<span>(${g.year})</span>` : ""}</h3>
+      <div class="facts">${g.type === "tv" ? "Serie" : "Film"}${g.season ? ` · Staffel ${g.season}` : ""}${g.episode ? `, Folge ${g.episode}` : ""}</div>
+      ${!status.tmdb ? `<div class="ov">Trag in den Add-on-Optionen einen TMDB-Schlüssel ein, dann gibt es Cover, Beschreibung und Streaming-Infos.</div>` : ""}
+      </div></div>${why}<div class="actions">${retry}</div>${framesHtml(i)}</div>`;
+
+  const facts = [m.type === "tv" ? "Serie" : "Film", m.seasons && `${m.seasons} Staffel${m.seasons > 1 ? "n" : ""}`,
+    m.runtime && `${m.runtime} Min.`, ...(m.genres || []), m.rating && `★ ${String(m.rating).replace(".", ",")}`].filter(Boolean).join(" · ");
+  const prov = provRow("Im Abo", m.flatrate) + provRow("Gratis", m.free) + provRow("Leihen", m.rent) + provRow("Kaufen", m.buy);
+  return `<div class="film">
+    <div class="top">
+      ${m.poster ? `<div class="bgblur" style="background-image:url('${esc(m.poster)}')"></div>` : ""}
+      <div class="poster" style="${m.poster ? `background-image:url('${esc(m.poster)}')` : ""}"></div>
+      <div class="main">
+        <div class="kicker">${svg("film").replace("<svg", '<svg style="width:12px;height:12px;fill:currentColor;vertical-align:-1px"')} Das ist</div>
+        <h3>${esc(m.title)} ${m.year ? `<span>(${m.year})</span>` : ""}</h3>
+        <div class="facts">${esc(facts)}</div>
+        ${m.overview ? `<div class="ov" data-film="ov">${esc(m.overview)}</div>` : ""}
+      </div>
+    </div>
+    <div class="prov"><div class="d-head" style="margin:0 0 6px;font-size:15px">Wo streamen?</div>
+      ${prov || `<div class="none">Gerade bei keinem Anbieter in Deutschland.</div>`}
+    </div>
+    ${why}
+    <div class="actions">
+      <a class="pill pri" href="${esc(m.watch_link)}" target="_blank" rel="noopener">${svg("open")}Anbieter ansehen</a>
+      ${retry}
+    </div>
+    ${framesHtml(i)}
+  </div>`;
+}
+
+let filmSig = "";
+function updateFilm() {
+  const box = $("dFilm");
+  if (!box || !detailId) return;
+  const i = items.find((x) => x.id === detailId);
+  if (!i) return;
+  const sig = JSON.stringify([i.analysis_status, i.analysis_step, i.media, i.analysis, i.frames, status]);
+  if (sig === filmSig) return;
+  filmSig = sig;
+  box.innerHTML = filmHtml(i);
+}
+
+function renderBanners() {
+  const b = [];
+  if (!status.claude_login) b.push(`<div class="banner">${svg("console")}<div><b>Claude anmelden</b><br>
+    <span class="facts">Damit Filme automatisch erkannt werden, einmal im Terminal mit deinem Claude-Abo anmelden.</span></div>
+    <button class="pill pri" data-film="term">Terminal</button></div>`);
+  else if (!status.tmdb) b.push(`<div class="banner">${svg("key")}<div><b>TMDB-Schlüssel fehlt</b><br>
+    <span class="facts">Für Cover und Streaming-Infos in den Add-on-Optionen <code>tmdb_api_key</code> eintragen.</span></div></div>`);
+  $("banners").innerHTML = b.join("");
+}
+
+async function loadStatus() {
+  try { status = await api("api/status"); } catch (e) { return; }
+  renderBanners();
+  updateFilm();
+}
+
+// Terminal
+$("termBtn").innerHTML = svg("console");
+$("tBack").innerHTML = svg("back");
+function openTerm() {
+  $("tHint").innerHTML = status.claude_login
+    ? "Claude ist angemeldet. Mit <code>claude</code> kannst du hier auch selbst chatten."
+    : "Tippe <code>claude</code> und Enter → „Claude account with subscription“ → Link öffnen, anmelden, Code hier einfügen. Danach <code>/exit</code>.";
+  if (!$("tFrame").src) $("tFrame").src = "terminal/";
+  $("term").classList.add("show");
+  document.body.classList.add("detail-open");
+  if (location.hash !== "#t") history.pushState(null, "", "#t");
+  setTimeout(() => $("tFrame").focus(), 300);
+}
+function hideTerm() {
+  $("term").classList.remove("show");
+  if (!$("detail").classList.contains("show")) document.body.classList.remove("detail-open");
+  loadStatus();
+}
+$("termBtn").onclick = openTerm;
+$("tBack").onclick = () => (location.hash === "#t" ? history.back() : hideTerm());
+window.addEventListener("popstate", () => { if (location.hash !== "#t") hideTerm(); });
+
+document.addEventListener("click", async (e) => {
+  const el = e.target.closest("[data-film]");
+  if (!el) return;
+  const act = el.dataset.film;
+  if (act === "term") return openTerm();
+  if (act === "ov") return el.classList.toggle("full");
+  if (act === "retry" && detailId) {
+    filmSig = "";
+    const i = items.find((x) => x.id === detailId);
+    if (i) { i.analysis_status = "wartet"; i.analysis_step = "Startet …"; updateFilm(); }
+    await api(`api/items/${detailId}/analyze`, { method: "POST" }).catch(() => {});
+    load();
+  }
+});
+
 adoptTheme();
+loadStatus();
+setInterval(loadStatus, 15000);
 setInterval(() => { if (!document.activeElement?.matches("input")) load(); }, 4000);
 load();
 </script>

@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import socket
 import time
 import unicodedata
@@ -14,7 +15,17 @@ from pathlib import Path
 from urllib.parse import quote, urlparse
 
 import aiohttp
-from aiohttp import web
+from aiohttp import WSMsgType, web
+
+# Claude-Login und Shell-Verlauf sollen Neustarts und Updates überleben
+_DATA = Path(os.environ.get("FINDTHAT_DATA", "/data"))
+os.environ["HOME"] = str(_DATA / "home")
+os.environ.setdefault("CLAUDE_CONFIG_DIR", str(_DATA / "claude"))
+os.environ.setdefault("DISABLE_AUTOUPDATER", "1")
+os.environ.setdefault("USE_BUILTIN_RIPGREP", "0")
+os.environ.setdefault("TERM", "xterm-256color")
+
+import analyze  # noqa: E402
 
 DATA_DIR = Path(os.environ.get("FINDTHAT_DATA", "/data"))
 ITEMS_FILE = DATA_DIR / "items.json"
@@ -23,6 +34,8 @@ COMMENTS_DIR = DATA_DIR / "comments"
 OPTIONS_FILE = DATA_DIR / "options.json"
 STATIC_DIR = Path(__file__).parent / "static"
 PORT = int(os.environ.get("FINDTHAT_PORT", "8099"))
+TTYD_PORT = int(os.environ.get("FINDTHAT_TTYD_PORT", "7681"))
+VIDEO_PLATFORMS = {"tiktok", "instagram", "youtube", "x", "facebook", "reddit"}
 
 
 
@@ -286,6 +299,9 @@ class App:
         self.device_service: dict[str, str] = {}
         self.panel_path = ADDON_SLUG
         self.options = load_options()
+        self.analysis_lock = asyncio.Lock()
+        self.analysis_active: set[str] = set()
+        self.ttyd: asyncio.subprocess.Process | None = None
 
     # ---------- Eintrag anlegen ----------
     async def add(self, raw: dict, source: str) -> dict | None:
@@ -377,8 +393,39 @@ class App:
         except Exception as e:  # noqa: BLE001
             log.warning("Seitenleiste konnte nicht eingeschaltet werden: %s", e)
 
-    async def _enrich_and_notify(self, item: dict) -> None:
+    # ---------- Film-Erkennung ----------
+    def wants_analysis(self, item: dict) -> bool:
+        return item["platform"] in VIDEO_PLATFORMS
+
+    async def run_analysis(self, item: dict) -> None:
+        if not self.wants_analysis(item) or item["id"] in self.analysis_active:
+            return
+        if not analyze.claude_logged_in():
+            item["analysis_status"] = "kein_login"
+            self.store.save()
+            return
+        item["analysis_status"] = "wartet"
+        item["analysis_step"] = "In der Warteschlange …"
+        self.store.save()
+        self.analysis_active.add(item["id"])
+        try:
+            async with self.analysis_lock:
+                if item not in self.store.items:  # inzwischen gelöscht
+                    return
+                await analyze.analyze(self.session, item, self.options, self.store.save)
+        finally:
+            self.analysis_active.discard(item["id"])
+
+    async def enrich_and_analyze(self, item: dict) -> None:
         await enrich(self.session, self.store, item)
+        await self.run_analysis(item)
+
+    async def _enrich_and_notify(self, item: dict) -> None:
+        if self.wants_analysis(item):
+            item["analysis_status"] = "wartet"
+            item["analysis_step"] = "Kommentare werden gelesen …"
+        await enrich(self.session, self.store, item)
+        asyncio.create_task(self.run_analysis(item))
         service = (self.options.get("notify_service") or "").strip()
         if service and SUPERVISOR_TOKEN:
             domain, _, name = service.partition(".")
@@ -468,6 +515,7 @@ class App:
         self.store.items.remove(item)
         (THUMB_DIR / f"{item['id']}.img").unlink(missing_ok=True)
         (COMMENTS_DIR / f"{item['id']}.json").unlink(missing_ok=True)
+        shutil.rmtree(analyze.FRAMES_DIR / item["id"], ignore_errors=True)
         self.store.save()
         return web.json_response({"ok": True})
 
@@ -483,8 +531,89 @@ class App:
         if not item:
             raise web.HTTPNotFound()
         item["status"] = "lädt"
-        asyncio.create_task(enrich(self.session, self.store, item))
+        asyncio.create_task(self.enrich_and_analyze(item))
         return web.json_response(item)
+
+    async def analyze_item(self, request: web.Request) -> web.Response:
+        item = self.store.get(request.match_info["id"])
+        if not item:
+            raise web.HTTPNotFound()
+        if item["id"] in self.analysis_active:
+            return web.json_response(item)
+        asyncio.create_task(self.run_analysis(item))
+        await asyncio.sleep(0.05)
+        return web.json_response(item)
+
+    async def frame(self, request: web.Request) -> web.StreamResponse:
+        item_id, n = request.match_info["id"], request.match_info["n"]
+        path = analyze.FRAMES_DIR / item_id / f"frame{n}.jpg"
+        if not re.fullmatch(r"[0-9a-f]{12}", item_id) or not n.isdigit() or not path.exists():
+            raise web.HTTPNotFound()
+        return web.FileResponse(path, headers={"Cache-Control": "no-cache"})
+
+    async def status(self, _: web.Request) -> web.Response:
+        return web.json_response({
+            "claude_login": analyze.claude_logged_in(),
+            "tmdb": bool((self.options.get("tmdb_api_key") or "").strip()),
+            "terminal": self.ttyd is not None and self.ttyd.returncode is None,
+        })
+
+    # ---------- Terminal (ttyd) ----------
+    async def start_ttyd(self) -> None:
+        if not shutil.which("ttyd"):
+            log.info("ttyd nicht installiert – Terminal deaktiviert")
+            return
+        Path(os.environ["HOME"]).mkdir(parents=True, exist_ok=True)
+        Path(os.environ["CLAUDE_CONFIG_DIR"]).mkdir(parents=True, exist_ok=True)
+        shell = str(Path(__file__).parent / "terminal.sh")
+        while True:
+            self.ttyd = await asyncio.create_subprocess_exec(
+                "ttyd", "-i", "127.0.0.1", "-p", str(TTYD_PORT), "-b", "/terminal", "-W",
+                "-t", "fontSize=14", "-t", "titleFixed=FindThat Terminal",
+                "-t", 'theme={"background":"#111318"}',
+                "bash", shell, cwd=os.environ["HOME"],
+                stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+            await self.ttyd.wait()
+            log.warning("ttyd beendet (Code %s) – starte neu", self.ttyd.returncode)
+            await asyncio.sleep(3)
+
+    async def terminal_redirect(self, _: web.Request) -> web.Response:
+        raise web.HTTPFound("terminal/")
+
+    async def terminal(self, request: web.Request) -> web.StreamResponse:
+        path = "/terminal/" + request.match_info["path"]
+        target = f"http://127.0.0.1:{TTYD_PORT}{path}"
+        if request.headers.get("Upgrade", "").lower() == "websocket":
+            ws_client = web.WebSocketResponse(protocols=("tty",), max_msg_size=0)
+            await ws_client.prepare(request)
+            try:
+                async with self.session.ws_connect(
+                        target.replace("http://", "ws://"), protocols=("tty",), max_msg_size=0) as ws_server:
+                    async def pipe(src, dst) -> None:
+                        async for msg in src:
+                            if msg.type == WSMsgType.BINARY:
+                                await dst.send_bytes(msg.data)
+                            elif msg.type == WSMsgType.TEXT:
+                                await dst.send_str(msg.data)
+                            else:
+                                break
+                    tasks = [asyncio.create_task(pipe(ws_client, ws_server)),
+                             asyncio.create_task(pipe(ws_server, ws_client))]
+                    await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+                    for t in tasks:
+                        t.cancel()
+            except aiohttp.ClientError as e:
+                log.warning("Terminal-Verbindung fehlgeschlagen: %s", e)
+            await ws_client.close()
+            return ws_client
+        try:
+            async with self.session.get(target, params=request.query) as r:
+                body = await r.read()
+                headers = {k: v for k, v in r.headers.items()
+                           if k.lower() in ("content-type", "cache-control", "etag")}
+                return web.Response(body=body, status=r.status, headers=headers)
+        except aiohttp.ClientError:
+            return web.Response(status=503, text="Terminal startet noch …")
 
     async def thumb(self, request: web.Request) -> web.StreamResponse:
         item_id = request.match_info["id"]
@@ -498,6 +627,7 @@ class App:
         if SUPERVISOR_TOKEN:
             asyncio.create_task(self.ensure_sidebar())
         asyncio.create_task(self.backfill_comments())
+        app["ttyd"] = asyncio.create_task(self.start_ttyd())
         app["listener"] = asyncio.create_task(self.ha_listener())
 
     async def backfill_comments(self) -> None:
@@ -509,9 +639,25 @@ class App:
                 await enrich(self.session, self.store, item)  # holt die Kommentare gleich mit
             elif item.get("comments_status") != "ok":
                 await fetch_comments(self.session, self.store, item)
+        await self.backfill_analysis()
+
+    async def backfill_analysis(self) -> None:
+        """Erkennt Filme für ältere Videos – auch sobald Claude später angemeldet wird."""
+        while True:
+            if analyze.claude_logged_in():
+                for item in list(self.store.items):
+                    status = item.get("analysis_status")
+                    stale_login = status == "kein_login" and item.get("analysis_login") == analyze.login_stamp()
+                    if (self.wants_analysis(item) and not item.get("done") and not stale_login
+                            and status not in analyze.DONE_STATES and status != "fehler"):
+                        await self.run_analysis(item)
+            await asyncio.sleep(30)
 
     async def stop(self, app: web.Application) -> None:
         app["listener"].cancel()
+        app["ttyd"].cancel()
+        if self.ttyd and self.ttyd.returncode is None:
+            self.ttyd.terminate()
         await self.session.close()
 
     def build(self) -> web.Application:
@@ -526,6 +672,11 @@ class App:
         app.router.add_post("/api/items/{id}/refresh", self.refresh_item)
         app.router.add_get("/api/thumb/{id}", self.thumb)
         app.router.add_get("/api/items/{id}/comments", self.comments)
+        app.router.add_post("/api/items/{id}/analyze", self.analyze_item)
+        app.router.add_get("/api/frame/{id}/{n}", self.frame)
+        app.router.add_get("/api/status", self.status)
+        app.router.add_route("*", "/terminal/{path:.*}", self.terminal)
+        app.router.add_get("/terminal", self.terminal_redirect)
         return app
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0
+- Film-Erkennung: Claude (Haiku, über dein Claude-Abo) liest die Top-Kommentare, schaut sich 6 Standbilder aus dem Video an und erkennt Film oder Serie.
+- Mit TMDB-Schlüssel: Cover, Kurzbeschreibung und wo es in Deutschland gerade läuft (Abo, Gratis, Leihen, Kaufen).
+- Terminal mit Claude Code im Add-on (Symbol oben rechts) zum Anmelden per Link.
+- Ladeanimation während der Suche, „Neu erkennen“ in der Detailansicht.
+- armv7 wird nicht mehr unterstützt (Claude Code gibt es dort nicht).
+
 ## 0.4.1
 - Fix: Fehler beim Start (Nachladen der Kommentare).
 

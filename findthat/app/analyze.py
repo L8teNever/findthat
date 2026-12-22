@@ -1,0 +1,244 @@
+"""Film-/Serien-Erkennung: Kommentare + Standbilder -> Claude Code (Abo-Login) -> TMDB."""
+
+import asyncio
+import json
+import logging
+import os
+import re
+import shutil
+import time
+from pathlib import Path
+
+import aiohttp
+
+log = logging.getLogger("findthat")
+
+DATA_DIR = Path(os.environ.get("FINDTHAT_DATA", "/data"))
+FRAMES_DIR = DATA_DIR / "frames"
+COMMENTS_DIR = DATA_DIR / "comments"
+CLAUDE_DIR = Path(os.environ.get("CLAUDE_CONFIG_DIR", str(DATA_DIR / "claude")))
+FRAME_COUNT = 6
+TMDB = "https://api.themoviedb.org/3"
+TMDB_IMG = "https://image.tmdb.org/t/p/"
+
+DONE_STATES = {"ok", "kein_film", "nicht_gefunden"}
+
+PROMPT = """Du bekommst einen TikTok-Clip: Beschreibung, die beliebtesten Kommentare und {n} Standbilder
+(frame1.jpg bis frame{n}.jpg im aktuellen Ordner).
+
+Aufgabe: Finde heraus, aus welchem Film oder welcher Serie der Clip stammt.
+- In den Kommentaren steht oft die Antwort, z. B. als Antwort auf "Filmname?" oder "wie heißt der Film".
+  Kommentare mit vielen Likes sind meist zuverlässiger.
+- Schau dir ALLE Standbilder mit dem Read-Tool an und prüfe, ob sie zum Kandidaten passen
+  (Schauspieler, Szene, Bildstil, Untertitel, Logos, Abspann).
+- Ist der Clip gar kein Ausschnitt aus Film oder Serie (Gaming, Vlog, Meme ohne Filmbezug), sag das.
+
+Beschreibung: {title}
+Autor: @{author}
+
+Kommentare (Likes in Klammern, Antworten eingerückt):
+{comments}
+
+Antworte am Ende NUR mit diesem JSON, ohne weiteren Text:
+{{"is_media": true/false, "title": "deutscher oder bekannter Titel", "original_title": "Originaltitel",
+"year": 2014, "type": "movie" oder "tv", "season": null, "episode": null,
+"confidence": "hoch"/"mittel"/"niedrig", "frames_match": true/false/null,
+"reason": "1-2 Sätze auf Deutsch, woher du es weißt"}}"""
+
+
+def claude_logged_in() -> bool:
+    return (CLAUDE_DIR / ".credentials.json").exists()
+
+
+def login_stamp() -> float:
+    """Ändert sich bei jedem neuen Login – damit fehlgeschlagene Items nur dann erneut laufen."""
+    try:
+        return (CLAUDE_DIR / ".credentials.json").stat().st_mtime
+    except OSError:
+        return 0.0
+
+
+def comments_text(item_id: str, limit: int = 60) -> str:
+    try:
+        comments = json.loads((COMMENTS_DIR / f"{item_id}.json").read_text())
+    except (OSError, ValueError):
+        return "(keine Kommentare)"
+    lines = []
+    for c in sorted(comments, key=lambda c: c.get("likes", 0), reverse=True)[:limit]:
+        lines.append(f"- {c['user']} ({c.get('likes', 0)}): {c['text']}")
+        for r in sorted(c.get("replies", []), key=lambda r: r.get("likes", 0), reverse=True)[:5]:
+            lines.append(f"    - {r['user']} ({r.get('likes', 0)}): {r['text']}")
+    return "\n".join(lines) or "(keine Kommentare)"
+
+
+async def run(*cmd: str, cwd: Path | None = None, timeout: int = 180, env: dict | None = None) -> tuple[int, str, str]:
+    proc = await asyncio.create_subprocess_exec(
+        *cmd, cwd=cwd, env=env, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    try:
+        out, err = await asyncio.wait_for(proc.communicate(), timeout)
+    except asyncio.TimeoutError:
+        proc.kill()
+        raise RuntimeError(f"{cmd[0]} hat zu lange gebraucht")
+    return proc.returncode, out.decode("utf-8", "ignore"), err.decode("utf-8", "ignore")
+
+
+async def extract_frames(item: dict) -> list[Path]:
+    """Video mit yt-dlp laden und gleichmäßig verteilt Standbilder ziehen."""
+    target = FRAMES_DIR / item["id"]
+    if target.exists():
+        shutil.rmtree(target)
+    target.mkdir(parents=True)
+    video = Path(f"/tmp/findthat_{item['id']}.mp4")
+    try:
+        code, _, err = await run("yt-dlp", "-q", "--no-warnings", "--no-playlist",
+                                 "-f", "best[height<=720][ext=mp4]/best[ext=mp4]/best",
+                                 "-o", str(video), item.get("final_url") or item["url"], timeout=180)
+        if code != 0 or not video.exists():
+            raise RuntimeError(f"Video-Download fehlgeschlagen: {err.strip()[-200:]}")
+        _, out, _ = await run("ffprobe", "-v", "error", "-show_entries", "format=duration",
+                              "-of", "csv=p=0", str(video))
+        duration = float(out.strip() or 0) or 10.0
+        frames = []
+        for n in range(FRAME_COUNT):
+            at = duration * (n + 0.5) / FRAME_COUNT
+            path = target / f"frame{n + 1}.jpg"
+            await run("ffmpeg", "-y", "-v", "error", "-ss", f"{at:.2f}", "-i", str(video),
+                      "-frames:v", "1", "-vf", "scale=720:-2", "-q:v", "4", str(path), timeout=60)
+            if path.exists():
+                frames.append(path)
+        return frames
+    finally:
+        video.unlink(missing_ok=True)
+
+
+async def ask_claude(item: dict, frames_dir: Path, model: str) -> dict:
+    prompt = PROMPT.format(n=FRAME_COUNT, title=item.get("title") or "-",
+                           author=item.get("author") or "-", comments=comments_text(item["id"]))
+    code, out, err = await run(
+        "claude", "-p", prompt, "--model", model or "haiku", "--output-format", "json",
+        "--allowedTools", "Read", "--max-turns", "20",
+        cwd=frames_dir, timeout=420, env=os.environ.copy())
+    try:
+        result = json.loads(out)
+    except ValueError:
+        text = (out + err).strip()
+        if re.search(r"log ?in|/login|api key|credential|auth", text, re.I):
+            raise PermissionError(text[-300:])
+        raise RuntimeError(f"Claude: {text[-300:] or f'Exit-Code {code}'}")
+    text = result.get("result") or ""
+    if result.get("is_error"):
+        if re.search(r"log ?in|/login|api key|credential|auth", text, re.I):
+            raise PermissionError(text[-300:])
+        raise RuntimeError(f"Claude: {text[-300:]}")
+    m = re.search(r"\{.*\}", text, re.S)
+    if not m:
+        raise RuntimeError(f"Claude hat kein JSON geliefert: {text[-200:]}")
+    return json.loads(m.group(0))
+
+
+def _tmdb_req(key: str) -> tuple[dict, dict]:
+    if key.startswith("eyJ"):  # v4-Lesetoken
+        return {"Authorization": f"Bearer {key}"}, {}
+    return {}, {"api_key": key}
+
+
+async def tmdb_lookup(session: aiohttp.ClientSession, guess: dict, key: str, region: str) -> dict | None:
+    headers, auth = _tmdb_req(key)
+
+    async def get(path: str, **params) -> dict:
+        async with session.get(f"{TMDB}{path}", headers=headers, params={**auth, **params},
+                               timeout=aiohttp.ClientTimeout(total=20)) as r:
+            if r.status == 401:
+                raise RuntimeError("TMDB-Schlüssel ungültig")
+            return await r.json()
+
+    kind = guess.get("type") if guess.get("type") in ("movie", "tv") else None
+    year = guess.get("year")
+    hit = None
+    for query in dict.fromkeys(filter(None, [guess.get("original_title"), guess.get("title")])):
+        if kind:
+            params = {"query": query, "language": "de-DE"}
+            if year:
+                params["year" if kind == "movie" else "first_air_date_year"] = str(year)
+            results = (await get(f"/search/{kind}", **params)).get("results") or []
+            if not results and year:
+                params.pop("year", None)
+                params.pop("first_air_date_year", None)
+                results = (await get(f"/search/{kind}", **params)).get("results") or []
+            results = [r | {"media_type": kind} for r in results]
+        else:
+            results = [r for r in (await get("/search/multi", query=query, language="de-DE")).get("results") or []
+                       if r.get("media_type") in ("movie", "tv")]
+        if results:
+            hit = results[0]
+            break
+    if not hit:
+        return None
+
+    kind = hit["media_type"]
+    d = await get(f"/{kind}/{hit['id']}", language="de-DE", append_to_response="watch/providers")
+    prov = ((d.get("watch/providers") or {}).get("results") or {}).get(region.upper()) or {}
+
+    def providers(key_: str) -> list[dict]:
+        return [{"name": p["provider_name"], "logo": TMDB_IMG + "w92" + p["logo_path"] if p.get("logo_path") else ""}
+                for p in sorted(prov.get(key_) or [], key=lambda p: p.get("display_priority", 99))]
+
+    date = d.get("release_date") or d.get("first_air_date") or ""
+    return {
+        "tmdb_id": d["id"],
+        "type": kind,
+        "title": d.get("title") or d.get("name") or guess.get("title"),
+        "original_title": d.get("original_title") or d.get("original_name") or "",
+        "year": int(date[:4]) if date[:4].isdigit() else guess.get("year"),
+        "overview": (d.get("overview") or "").strip(),
+        "poster": TMDB_IMG + "w342" + d["poster_path"] if d.get("poster_path") else "",
+        "rating": round(d.get("vote_average") or 0, 1),
+        "genres": [g["name"] for g in d.get("genres") or []][:3],
+        "seasons": d.get("number_of_seasons"),
+        "runtime": d.get("runtime"),
+        "flatrate": providers("flatrate"),
+        "free": providers("free") + providers("ads"),
+        "rent": providers("rent"),
+        "buy": providers("buy"),
+        "watch_link": prov.get("link") or f"https://www.themoviedb.org/{kind}/{d['id']}",
+    }
+
+
+async def analyze(session: aiohttp.ClientSession, item: dict, options: dict, save) -> None:
+    """Komplette Erkennung für ein Item; schreibt Status/Ergebnis direkt ins Item."""
+    def step(status: str, text: str = "") -> None:
+        item["analysis_status"] = status
+        item["analysis_step"] = text
+        save()
+
+    if not claude_logged_in():
+        step("kein_login")
+        return
+    try:
+        step("läuft", "Video wird geladen …")
+        frames = await extract_frames(item)
+        item["frames"] = len(frames)
+        item["analysis_time"] = time.time()
+        step("läuft", "Claude schaut Kommentare und Bilder durch …")
+        guess = await ask_claude(item, FRAMES_DIR / item["id"], options.get("claude_model") or "haiku")
+        item["analysis"] = guess
+        if not guess.get("is_media") or not guess.get("title"):
+            item["media"] = None
+            step("kein_film")
+            return
+        key = (options.get("tmdb_api_key") or "").strip()
+        if not key:
+            item["media"] = None
+            step("ok", "Ohne TMDB-Schlüssel kein Cover und keine Streaming-Infos")
+            return
+        step("läuft", "Suche bei TMDB …")
+        item["media"] = await tmdb_lookup(session, guess, key, options.get("tmdb_region") or "DE")
+        step("ok" if item["media"] else "nicht_gefunden")
+        log.info("Erkannt: %s -> %s", item["url"], guess.get("title"))
+    except PermissionError as e:
+        log.warning("Claude nicht angemeldet: %s", e)
+        item["analysis_login"] = login_stamp()
+        step("kein_login")
+    except Exception as e:  # noqa: BLE001
+        log.warning("Erkennung fehlgeschlagen für %s: %s", item["url"], e)
+        step("fehler", str(e)[:300])
