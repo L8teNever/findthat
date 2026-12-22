@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.0
+- Das Fenster „Wird erkannt“ nach dem Teilen erscheint nur noch auf dem Handy, das geteilt hat, nicht mehr auf anderen Geräten mit offenem FindThat.
+- Mehrere Links hintereinander geteilt: Alle kommen in eine Warteschlange und werden nacheinander erkannt. Wartende Einträge zeigen, wie viele noch davor sind.
+
 ## 0.11.5
 - Am Handy war die Seite unten um die Höhe der ausgeblendeten HA-Kopfzeile abgeschnitten. Behoben.
 

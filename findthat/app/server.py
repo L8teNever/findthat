@@ -316,6 +316,7 @@ class App:
         self.tasks: set[asyncio.Task] = set()
         self.analysis_lock = asyncio.Lock()
         self.analysis_active: set[str] = set()
+        self.analysis_queue: list[str] = []  # wartende Einträge in Reihenfolge
         self.ttyd: asyncio.subprocess.Process | None = None
         self.users: dict[str, str] = {}  # HA-User-ID -> Anzeigename (aus person.*)
 
@@ -393,6 +394,7 @@ class App:
             "subject": raw.get("subject", ""),
             "caller": (raw.get("caller") or "").replace("android-app://", ""),
             "device": device,
+            "device_id": raw.get("device_id", ""),
             "user_id": user_id,
             "user": user or await self.user_name(user_id),
             "time": time.time(),
@@ -408,7 +410,7 @@ class App:
         log.info("Neu: %s (%s, %s)", url, device, item["user"] or "?")
         opts = self.options
         if opts.get("open_app", True) and raw.get("device_id"):
-            self.spawn(self.open_app(raw["device_id"]))
+            self.spawn(self.open_app(raw["device_id"], item["id"]))
         else:
             log.info("App öffnen übersprungen (open_app=%s, device_id=%s)", opts.get("open_app"), raw.get("device_id"))
         self.spawn(self._enrich_and_notify(item))
@@ -429,7 +431,7 @@ class App:
     def _auth(self) -> dict:
         return {"Authorization": f"Bearer {SUPERVISOR_TOKEN}"}
 
-    async def open_app(self, device_id: str) -> None:
+    async def open_app(self, device_id: str, item_id: str = "") -> None:
         """Öffnet die Home-Assistant-App (Android) auf dem teilenden Handy direkt auf der FindThat-Seite."""
         service = self.device_service.get(device_id, "")
         log.info("Öffne App auf Gerät %s (Dienst %s)", device_id, service or "?")
@@ -445,7 +447,9 @@ class App:
         if service not in self.notify_services:
             log.info("Kein Benachrichtigungsdienst für Gerät %s gefunden (%s)", device_id, service)
             return
-        uri = f"homeassistant://navigate/{self.panel_path}?server=default"
+        # Mit /fresh/<id>: nur dieses Gerät zeigt das „Wird erkannt“-Fenster
+        sub = f"/fresh/{item_id}" if item_id else ""
+        uri = f"homeassistant://navigate/{self.panel_path}{sub}?server=default"
         try:
             async with self.session.post(
                 f"{HA_API}/services/notify/{service}",
@@ -484,16 +488,35 @@ class App:
             self.store.save()
             return
         item["analysis_status"] = "wartet"
-        item["analysis_step"] = "In der Warteschlange …"
-        self.store.save()
         self.analysis_active.add(item["id"])
+        self.analysis_queue.append(item["id"])
+        self.update_queue()
         try:
             async with self.analysis_lock:
+                if item["id"] in self.analysis_queue:
+                    self.analysis_queue.remove(item["id"])
+                self.update_queue()
                 if item not in self.store.items:  # inzwischen gelöscht
                     return
                 await analyze.analyze(self.session, item, self.options, self.store.save)
         finally:
+            if item["id"] in self.analysis_queue:
+                self.analysis_queue.remove(item["id"])
             self.analysis_active.discard(item["id"])
+            self.update_queue()
+
+    def update_queue(self) -> None:
+        """Schreibt jedem wartenden Eintrag seinen Platz in der Warteschlange."""
+        by_id = {i["id"]: i for i in self.store.items}
+        running = self.analysis_lock.locked()
+        for n, iid in enumerate(self.analysis_queue, start=1):
+            it = by_id.get(iid)
+            if not it or it.get("analysis_status") != "wartet":
+                continue
+            ahead = n - (0 if running else 1)
+            it["analysis_step"] = (f"In der Warteschlange – noch {ahead} davor …" if ahead > 0
+                                   else "Gleich dran …")
+        self.store.save()
 
     async def enrich_and_analyze(self, item: dict) -> None:
         await enrich(self.session, self.store, item)

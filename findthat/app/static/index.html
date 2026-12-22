@@ -898,13 +898,37 @@ document.querySelector("#sheet .sh-back").onclick = closeSheet;
 })();
 
 // Frisch geteilt (letzte 2 Minuten) → Sheet einmal von unten zeigen
-const SEEN_KEY = "findthat-sheet-seen";
+const SEEN_KEY = "findthat-sheet-seen", DEVICE_KEY = "findthat-device";
+const seenKey = (i) => `${i.id}:${Math.floor(i.time)}`;
+function markSeen(i) {
+  let seen;
+  try { seen = JSON.parse(localStorage.getItem(SEEN_KEY) || "[]"); } catch (e) { seen = []; }
+  if (!seen.includes(seenKey(i))) seen.push(seenKey(i));
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen.slice(-50))); } catch (e) { /* egal */ }
+}
+// Direktlink vom Teilen (…/fresh/<id>): nur das teilende Handy bekommt ihn
+let pendingFresh = "";
+function openPendingFresh() {
+  if (!pendingFresh) return;
+  const i = items.find((x) => x.id === pendingFresh);
+  if (!i) return;  // Liste noch nicht geladen – load() versucht es wieder
+  pendingFresh = "";
+  if (i.device_id) try { localStorage.setItem(DEVICE_KEY, i.device_id); } catch (e) { /* egal */ }
+  markSeen(i);
+  if (detailId) hideDetail();
+  if (i.media && !tileView(i).busy) openDetail(i.id); else openSheet("fresh", i.id);
+}
+// Fallback ohne Direktlink: nur auf dem Gerät, das selbst geteilt hat
 function checkFresh() {
+  openPendingFresh();
   if (sheetMode || detailId || $("term").classList.contains("show")) return;
+  let mine = "";
+  try { mine = localStorage.getItem(DEVICE_KEY) || ""; } catch (e) { /* egal */ }
+  if (!mine) return;
   let seen;
   try { seen = JSON.parse(localStorage.getItem(SEEN_KEY) || "[]"); } catch (e) { seen = []; }
   const now = Date.now() / 1000, key = (i) => `${i.id}:${Math.floor(i.time)}`;
-  const fresh = items.filter((i) => now - i.time < 120 && !seen.includes(key(i))).sort((a, b) => b.time - a.time)[0];
+  const fresh = items.filter((i) => i.device_id === mine && now - i.time < 120 && !seen.includes(key(i))).sort((a, b) => b.time - a.time)[0];
   if (!fresh) return;
   seen.push(key(fresh));
   try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen.slice(-50))); } catch (e) { /* egal */ }
@@ -1004,6 +1028,16 @@ function embedInHa() {
   window.addEventListener("message", (ev) => {
     if (ev.source !== window.parent || ev.data?.type !== "home-assistant/properties") return;
     haNarrow = !!ev.data.narrow;
+    const route = ev.data.route?.path || "", fm = route.match(/^\/fresh\/([0-9a-f]+)/);
+    if (fm) {
+      pendingFresh = fm[1];
+      // Adresse wieder auf die FindThat-Startseite setzen, damit Neuladen das Fenster nicht erneut öffnet
+      try {
+        const base = window.parent.location.pathname.replace(/\/fresh\/[0-9a-f]+\/?$/, "");
+        window.parent.postMessage({ type: "home-assistant/navigate", path: base, options: { replace: true } }, "*");
+      } catch (e) { /* egal */ }
+      openPendingFresh();
+    }
     document.body.classList.toggle("ha-narrow", !!ev.data.narrow || hasHeader());
     const ins = ev.data.safeAreaInsets || {};
     document.documentElement.style.setProperty("--sat", ins.top || "0px");
