@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.11.2
+- Ist der Film gefunden, während das Menü mit der Erkennung offen ist, öffnet sich direkt die Detailseite.
+
 ## 0.11.1
 - Tipp auf einen Eintrag, der gerade erkannt wird: die Erkennung erscheint im Menü von unten (am PC als Fenster) statt auf einer eigenen Seite. Ist der Film gefunden, steht er direkt dort.
 

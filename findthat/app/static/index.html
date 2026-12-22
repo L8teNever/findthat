@@ -831,6 +831,7 @@ function moreHtml(i) {
     </div></div>`;
 }
 
+let sheetWasBusy = false;
 function renderSheet() {
   if (!sheetMode) return;
   if (sheetMode === "filter") {
@@ -840,13 +841,24 @@ function renderSheet() {
   }
   const i = items.find((x) => x.id === sheetId);
   if (!i) return closeSheet();
+  if (sheetMode === "fresh") {
+    // Lief die Erkennung, während das Menü offen war, und ist der Film jetzt da: direkt die Detailseite zeigen
+    const busy = !!tileView(i).busy;
+    if (busy) sheetWasBusy = true;
+    else if (sheetWasBusy && i.media) {
+      sheetWasBusy = false;
+      history.replaceState(null, "", "#c");
+      hideSheet();
+      return openDetail(i.id);
+    }
+  }
   const sig = JSON.stringify([sheetMode, i.status, i.analysis_status, i.analysis_step, i.media, i.analysis, i.frames, i.analysis_timings]);
   if (sig === sheetSig) return;
   sheetSig = sig;
   $("shBody").innerHTML = sheetMode === "fresh" ? freshHtml(i) : moreHtml(i);
 }
 function openSheet(mode, id) {
-  sheetMode = mode; sheetId = id; sheetSig = "";
+  sheetMode = mode; sheetId = id; sheetSig = ""; sheetWasBusy = false;
   renderSheet();
   const sh = $("sheet");
   sh.querySelector(".sh-card").scrollTop = 0;
