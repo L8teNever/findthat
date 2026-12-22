@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0
+- Reiter Offen/Erledigt/Alle entfernt, es wird immer alles angezeigt.
+- Abhaken als erledigt und Notizen entfernt.
+
 ## 0.9.2
 - Am PC wurde über FindThat noch eine zweite Titelleiste (vom Theme) angezeigt. Die wird jetzt erkannt und ausgeblendet.
 

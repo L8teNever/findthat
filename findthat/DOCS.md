@@ -35,9 +35,8 @@ Nach jedem geteilten Video lädt FindThat das Video, zieht 6 Standbilder heraus 
 
 ## Auf der Seite
 
-- Suchen, nach Plattform filtern, offen/erledigt
-- Tipp auf eine Kachel: Detailansicht, bei TikTok mit allen Kommentaren und Antworten
-- Notiz pro Eintrag
+- Suchen und filtern, wer geteilt hat
+- Tipp auf eine Kachel: Detailansicht mit Film/Serie und wo es läuft
 - Link von Hand einfügen
 - Vorschaubilder werden lokal gespeichert, weil TikTok-Bildlinks nach ein paar Stunden ablaufen
 
