@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.11.1
+- Tipp auf einen Eintrag, der gerade erkannt wird: die Erkennung erscheint im Menü von unten (am PC als Fenster) statt auf einer eigenen Seite. Ist der Film gefunden, steht er direkt dort.
+
 ## 0.11.0
 - Am PC öffnen sich Filter, Hinweise usw. als Fenster in der Mitte statt als Handy-Menü von unten.
 - Zahnrad und Einstellungsseite entfernt. „Meine Streamingdienste“ stellst du jetzt in Home Assistant unter Einstellungen → Apps → FindThat → Konfiguration ein (bisherige Auswahl wird übernommen).

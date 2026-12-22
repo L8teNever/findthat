@@ -527,7 +527,11 @@ $("list").addEventListener("click", async (e) => {
   const act = e.target.closest("[data-act]")?.dataset.act;
   if (!act) return;
   const id = e.target.closest(".tile").dataset.id;
-  if (act === "detail") return openDetail(id);
+  if (act === "detail") {
+    // Läuft die Erkennung noch, zeigen wir sie im Menü von unten (am PC als Fenster) statt auf einer eigenen Seite
+    const it = items.find((x) => x.id === id);
+    return it && tileView(it).busy ? openSheet("fresh", id) : openDetail(id);
+  }
   if (act === "more") { openTile = openTile === id ? null : id; return render(); }
   if (act === "refresh") await api(`api/items/${id}/refresh`, { method: "POST" });
   if (act === "del") { if (!confirm("Wirklich löschen?")) return; await api(`api/items/${id}`, { method: "DELETE" }); }
