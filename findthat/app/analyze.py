@@ -286,16 +286,30 @@ def _anilist_names(a: dict) -> list[str]:
     return [n for n in (t.get("english"), t.get("romaji"), t.get("native"), *(a.get("synonyms") or [])) if n]
 
 
+def _anilist_variants(q: str) -> list[tuple[str, str]]:
+    """Suchbegriffe für AniList: „Mera × Death … Ijō“ findet AniList nur als „Mera×Death … Ijou“."""
+    fixed = re.sub(r"\s*[×x]\s*(?=[A-ZÄÖÜ])", "×", q)  # „Mera x Death“ / „Mera × Death“ -> „Mera×Death“
+    fixed = fixed.translate(str.maketrans({"ō": "ou", "ū": "uu", "ā": "aa", "ī": "ii", "ē": "ei",
+                                           "Ō": "Ou", "Ū": "Uu", "Ā": "Aa", "Ī": "Ii", "Ē": "Ei"}))
+    out = [(q, q), (fixed, q)]
+    for v in (q, fixed):
+        parts = [x.strip() for x in re.split(r"\s*:\s*", v) if len(x.strip()) >= 4]
+        if len(parts) > 1:
+            out += [(x, q) for x in parts]
+    words = q.split()  # „Reincarnation in the Game World Dankatsu“ findet AniList nicht, „Dankatsu“ schon
+    if len(words) >= 3:
+        out += [(words[-1], q), (" ".join(words[:-1]), q)]
+    return out
+
+
 async def anilist_lookup(session: aiohttp.ClientSession, guess: dict) -> dict | None:
     """Sucht einen Anime bei AniList und liefert ihn mit allen Titel-Varianten."""
     alts = guess.get("alt_titles") if isinstance(guess.get("alt_titles"), list) else []
-    queries = [q.strip() for q in (guess.get("original_title"), guess.get("title"), *alts) if isinstance(q, str) and q.strip()]
-    pairs = [(q, q) for q in queries]
-    for q in queries:  # „Reincarnation in the Game World Dankatsu“ findet AniList nicht, „Dankatsu“ schon
-        words = q.split()
-        if len(words) >= 3:
-            pairs += [(words[-1], q), (" ".join(words[:-1]), q)]
-    for search, query in dict.fromkeys(pairs):
+    mains = [q.strip() for q in (guess.get("original_title"), guess.get("title")) if isinstance(q, str) and q.strip()]
+    others = [q.strip() for q in alts if isinstance(q, str) and q.strip()]
+    # Erst alle Varianten der Haupttitel, dann die Alternativen (Hashtags wie „Monster Strike“ zuletzt)
+    pairs = [p for q in mains for p in _anilist_variants(q)] + [p for q in others for p in _anilist_variants(q)]
+    for search, query in list(dict.fromkeys(pairs))[:14]:
         async with session.post(ANILIST, json={"query": ANILIST_QUERY, "variables": {"q": search}},
                                 headers={"Accept": "application/json"},
                                 timeout=aiohttp.ClientTimeout(total=15)) as r:

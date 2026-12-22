@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.14.8
+- Animes: AniList wird erst mit Varianten des Haupttitels gefragt („Mera × Death … Ijō“ → „Mera×Death … Ijou“, Teile vor/nach „:“), erst danach mit Namen aus Hashtags. So wird aus „Mera×Death“ nicht mehr „Monster Strike“.
+
 ## 0.14.7
 - Erkennung: Findet Claude keinen Titel und antwortet „unbekannt“, wird danach nicht mehr in der Datenbank gesucht. Vorher wurde daraus z. B. die Serie „Täter unbekannt“.
 - Solche TikToks zeigen jetzt „Titel nicht erkannt“ mit Begründung und „Neu erkennen“ statt „Kein Film“.
