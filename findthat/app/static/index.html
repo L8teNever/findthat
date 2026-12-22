@@ -253,12 +253,15 @@ async function api(path, opts = {}) {
 }
 async function load() { try { items = await api("api/items"); render(); updateFilm(); } catch (e) { console.error(e); } }
 
+// Vorschaubild; nach dem Aufräumen ersatzweise das Filmcover
+const thumbUrl = (i) => i.thumb ? `api/thumb/${i.id}` : (i.media?.poster || "");
+
 function tile(i) {
   const p = P(i.platform), link = esc(i.final_url || i.url);
-  const style = `--c:${p.color};--c-bg:${i.thumb ? `url('api/thumb/${i.id}')` : `color-mix(in srgb, ${p.color} 20%, transparent)`}`;
+  const style = `--c:${p.color};--c-bg:${thumbUrl(i) ? `url('${thumbUrl(i)}')` : `color-mix(in srgb, ${p.color} 20%, transparent)`}`;
   const sub = [i.author && "@" + esc(i.author), when(i.time), i.comment_count && `${i.comment_count} Kommentare`, i.status === "lädt" && "lädt …"].filter(Boolean).join(" · ");
   return `<div class="tile ${i.done ? "done" : ""} ${openTile === i.id ? "open" : ""}" data-id="${i.id}">
-    <a class="thumb" href="${link}" target="_blank" rel="noopener" style="${style}">${i.thumb ? "" : svg(p.icon)}</a>
+    <a class="thumb" href="${link}" target="_blank" rel="noopener" style="${style}">${thumbUrl(i) ? "" : svg(p.icon)}</a>
     <div class="info" data-act="detail">
       <div class="name">${esc(i.title || i.shared_text || i.url)}</div>
       ${i.note ? `<div class="sub note">${esc(i.note)}</div>` : ""}
@@ -375,7 +378,7 @@ async function openDetail(id) {
   const i = items.find((x) => x.id === id);
   if (!i) return;
   const p = P(i.platform), link = esc(i.final_url || i.url);
-  const style = `--c:${p.color};--c-bg:${i.thumb ? `url('api/thumb/${i.id}')` : `color-mix(in srgb, ${p.color} 20%, transparent)`}`;
+  const style = `--c:${p.color};--c-bg:${thumbUrl(i) ? `url('${thumbUrl(i)}')` : `color-mix(in srgb, ${p.color} 20%, transparent)`}`;
   const d = $("detail");
   d.innerHTML = `<div class="wrap"><div class="topbar" style="padding-left:4px">
       <button class="iconbtn" id="dBack" title="Zurück">${svg("back")}</button>
@@ -384,7 +387,7 @@ async function openDetail(id) {
     </div></div>
     <div class="d-body">
       <div class="hero">
-        <a class="pic" href="${link}" target="_blank" rel="noopener" style="${style}">${i.thumb ? "" : svg(p.icon)}</a>
+        <a class="pic" href="${link}" target="_blank" rel="noopener" style="${style}">${thumbUrl(i) ? "" : svg(p.icon)}</a>
         <div style="min-width:0">
           <div class="t">${esc(i.title || i.shared_text || i.url)}</div>
           <div class="sub">${[i.author && "@" + esc(i.author), "geteilt " + when(i.time), i.device && esc(i.device)].filter(Boolean).join(" · ")}</div>
@@ -411,6 +414,7 @@ async function openDetail(id) {
   const head = `<div class="d-head">${svg("comment")} Kommentare <span>${i.comment_count || comments.length}</span></div>`;
   if (!comments.length) {
     const msg = i.comments_status === "lädt" || i.status === "lädt" ? "Kommentare werden gerade von TikTok geholt …"
+      : i.comments_status === "gelöscht" ? "Die Kommentare wurden beim Aufräumen automatisch gelöscht."
       : i.comments_status === "fehler" ? "TikTok hat die Kommentare nicht geliefert. Über ⋮ → Neu laden nochmal versuchen."
       : "Keine Kommentare.";
     $("dComments").innerHTML = head + `<div class="info-line">${msg}</div>`;

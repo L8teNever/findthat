@@ -108,7 +108,8 @@ async def extract_frames(item: dict) -> list[Path]:
                 frames.append(path)
         return frames
     finally:
-        video.unlink(missing_ok=True)
+        for f in Path("/tmp").glob(f"findthat_{item['id']}*"):  # Video samt .part-Resten weg
+            f.unlink(missing_ok=True)
 
 
 async def ask_claude(item: dict, frames_dir: Path, model: str) -> dict:

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+- Aufräumen: Nach 30 Tagen (Option `cleanup_days`) werden Standbilder, Kommentare und Vorschaubild eines Eintrags gelöscht. Titel und erkannter Film bleiben, als Bild dient dann das Filmcover.
+- Heruntergeladene Videos werden direkt nach dem Herausziehen der Standbilder gelöscht, auch Reste abgebrochener Downloads.
+
 ## 0.5.0
 - Film-Erkennung: Claude (Haiku, über dein Claude-Abo) liest die Top-Kommentare, schaut sich 6 Standbilder aus dem Video an und erkennt Film oder Serie.
 - Mit TMDB-Schlüssel: Cover, Kurzbeschreibung und wo es in Deutschland gerade läuft (Abo, Gratis, Leihen, Kaufen).

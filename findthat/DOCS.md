@@ -21,6 +21,7 @@ Eine Automation brauchst du nicht. Das Add-on hört selbst auf das Event `mobile
 | `tmdb_api_key` | Schlüssel von themoviedb.org (Einstellungen → API). API-Key (v3) oder Lese-Token (v4) gehen beide. Ohne ihn gibt es nur den Namen, kein Cover und keine Streaming-Infos. |
 | `tmdb_region` | Land für die Streaming-Anbieter, Standard `DE`. |
 | `claude_model` | Modell für die Erkennung, Standard `haiku`. |
+| `cleanup_days` | Nach so vielen Tagen werden Standbilder, Kommentare und Vorschaubild eines Eintrags gelöscht (Standard 30, `0` = nie). Titel und erkannter Film bleiben. Videos werden nie dauerhaft gespeichert. |
 
 ## Film-Erkennung mit Claude
 

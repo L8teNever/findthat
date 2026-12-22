@@ -558,6 +558,38 @@ class App:
             "terminal": self.ttyd is not None and self.ttyd.returncode is None,
         })
 
+    # ---------- Aufräumen ----------
+    def cleanup(self) -> None:
+        """Löscht nach X Tagen alle gespeicherten Dateien eines Eintrags (Standbilder, Kommentare, Vorschaubild).
+        Der Eintrag selbst mit Titel und erkanntem Film bleibt stehen."""
+        days = self.options.get("cleanup_days", 30)
+        for leftover in Path("/tmp").glob("findthat_*"):  # Video-Reste von abgebrochenen Downloads
+            if time.time() - leftover.stat().st_mtime > 3600:
+                leftover.unlink(missing_ok=True)
+        if not days or days <= 0:
+            return
+        limit = time.time() - days * 86400
+        changed = 0
+        for item in self.store.items:
+            if item.get("cleaned") or item.get("time", time.time()) > limit or item["id"] in self.analysis_active:
+                continue
+            shutil.rmtree(analyze.FRAMES_DIR / item["id"], ignore_errors=True)
+            (COMMENTS_DIR / f"{item['id']}.json").unlink(missing_ok=True)
+            (THUMB_DIR / f"{item['id']}.img").unlink(missing_ok=True)
+            item.update(cleaned=time.time(), frames=0, thumb=False, comments_status="gelöscht")
+            changed += 1
+        if changed:
+            self.store.save()
+            log.info("Aufgeräumt: Dateien von %d Einträgen gelöscht (älter als %d Tage)", changed, days)
+
+    async def cleanup_loop(self) -> None:
+        while True:
+            try:
+                self.cleanup()
+            except Exception as e:  # noqa: BLE001
+                log.warning("Aufräumen fehlgeschlagen: %s", e)
+            await asyncio.sleep(6 * 3600)
+
     # ---------- Terminal (ttyd) ----------
     async def start_ttyd(self) -> None:
         if not shutil.which("ttyd"):
@@ -628,12 +660,13 @@ class App:
             asyncio.create_task(self.ensure_sidebar())
         asyncio.create_task(self.backfill_comments())
         app["ttyd"] = asyncio.create_task(self.start_ttyd())
+        app["cleanup"] = asyncio.create_task(self.cleanup_loop())
         app["listener"] = asyncio.create_task(self.ha_listener())
 
     async def backfill_comments(self) -> None:
         """Holt Kommentare für ältere TikToks nach, die noch keine haben."""
         for item in list(self.store.items):
-            if item["platform"] != "tiktok":
+            if item["platform"] != "tiktok" or item.get("cleaned"):
                 continue
             if not item.get("title") or not item.get("thumb"):
                 await enrich(self.session, self.store, item)  # holt die Kommentare gleich mit
@@ -656,6 +689,7 @@ class App:
     async def stop(self, app: web.Application) -> None:
         app["listener"].cancel()
         app["ttyd"].cancel()
+        app["cleanup"].cancel()
         if self.ttyd and self.ttyd.returncode is None:
             self.ttyd.terminate()
         await self.session.close()
