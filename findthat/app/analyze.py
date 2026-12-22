@@ -95,33 +95,47 @@ Antworte am Ende NUR mit diesem JSON, ohne weiteren Text:
 
 # Runde 3: Recherche – Claude entscheidet selbst, welche Werkzeuge es braucht
 PROMPT_RESEARCH = """Du bekommst einen TikTok-Clip: Beschreibung, Untertitel und die beliebtesten Kommentare.
-Bisher ist der Titel nicht sicher gefunden. Du bist jetzt der Ermittler und hast Werkzeuge:
+Bisher ist der Titel nicht sicher gefunden. Du bist jetzt der Ermittler – sei hartnäckig, gib nicht früh auf.
 
+Werkzeuge:
 - Read: Bilder ansehen. Im Ordner liegen collage.jpg (6 Standbilder, links oben nach rechts unten,
   gleichmäßig über das Video verteilt) und frame1.jpg bis frame6.jpg.
 - Bash, NUR diese Befehle:
   python3 /app/ft_tools.py info              → Länge des Videos
   python3 /app/ft_tools.py frame 3.5 12 20   → neue Standbilder an diesen Sekunden (t3.5.jpg, t12.jpg …),
-                                               danach mit Read ansehen. Gut für Szenen mit Gesicht, Abspann,
-                                               Titel-Einblendung, Logo, Schild oder Text im Bild.
+                                               danach mit Read ansehen.
+  python3 /app/ft_tools.py bild t12.jpg t20.jpg → Rückwärts-Bildersuche: Webseiten, auf denen dieses Standbild
+                                               vorkommt (wie Google Lens). Liefert oft direkt Filmtitel, auch auf
+                                               Russisch, Spanisch, Koreanisch usw., oder Namen von Schauspielern.
   python3 /app/ft_tools.py lens t12.jpg      → Google Lens liest Text im Bild (auch Japanisch, Koreanisch,
-                                               Chinesisch) und übersetzt ihn – für Titel, Logos, Untertitel im Bild.
+                                               Chinesisch) und übersetzt ihn – für Titel, Abspann, Logos, Schilder.
   Jeden Befehl einzeln aufrufen, ohne ";", "&&" oder Pipes – andere Befehle sind gesperrt.
-- WebSearch / WebFetch: im Internet suchen. Suche z. B. nach einem markanten Satz aus den Untertiteln in
-  Anführungszeichen, nach Figurennamen, nach Text aus den Bildern, nach dem Titel-Kandidaten + "drama"/"anime",
-  oder nach Hinweisen aus den Kommentaren. Seiten wie TMDB, IMDb, MyDramaList, AniList, MyAnimeList, Wikipedia
-  bestätigen Titel.
+- WebSearch / WebFetch: im Internet suchen. TMDB, IMDb, MyDramaList, AniList, MyAnimeList, HanCinema,
+  Wikipedia, Kinopoisk bestätigen Titel.
 
-Vorgehen: Entscheide selbst, was am meisten bringt, und arbeite zügig (höchstens etwa 12 Schritte).
-Sammle Hinweise, prüfe Kandidaten gegen Bilder, Untertitel und Handlung und vergleiche die Ergebnisse.
-Nimm einen Titel nur, wenn mehrere Hinweise zusammenpassen; sonst "title": null und "confidence": "niedrig".
-In "reason" schreib kurz, welche Hinweise den Ausschlag gaben (z. B. "Lens-Text im Abspann + IMDb").
-""" + HINTS + """{first}{cands}
+Pflichtprogramm, bevor du "nicht gefunden" sagst (in dieser Reihenfolge, so weit nötig):
+1. Werte die automatische Bildersuche unten aus. Titel, die bei mehreren Bildern oder auf mehreren Seiten
+   auftauchen, sind heiße Spuren – auch übersetzte Titel (z. B. russisch "Последний рассвет" = "The Last Sunrise").
+   Viele Treffer sind Rauschen (Pinterest-Sammlungen, Musikvideos, Fan-Edits) – ignoriere die.
+2. Zieh weitere Standbilder: Gesichter in Nahaufnahme, markante Orte, Szenen ohne TikTok-Text, Anfang und Ende.
+   Schick die besten 3–6 durch "bild". Text, Abspann oder Logos im Bild → "lens".
+3. Schauspieler-Weg: Du erkennst niemanden am Gesicht. Nennt aber die Bildersuche, Lens oder ein Kommentar einen
+   Schauspielernamen, such per Websuche dessen Filme/Serien der passenden Jahre und gleiche die Handlung ab.
+4. Suche markante Sätze aus den Untertiteln in Anführungszeichen, Figurennamen und Hinweise aus den Kommentaren.
+5. Jede heiße Spur bestätigen: Websuche nach dem Titel + Handlung/Darsteller und mit den Bildern vergleichen.
+
+Hast du eine Spur, bleib dran, bis sie bestätigt oder klar widerlegt ist. Nutze bis zu etwa 35 Schritte;
+spätestens dann antworte mit dem besten Stand. Nimm einen Titel, wenn mindestens zwei unabhängige Hinweise
+passen (z. B. zwei Bildersuchen, oder Bildersuche + Handlung); sonst "title": null und "confidence": "niedrig".
+Gib den offiziellen Originaltitel oder englischen Titel an, so wie er bei TMDB/AniList steht.
+In "reason" schreib kurz, welche Hinweise den Ausschlag gaben (z. B. "Bildersuche bei 2 Bildern + IMDb").
+""" + HINTS + """{first}{cands}{auto}
 Antworte am Ende NUR mit diesem JSON, ohne weiteren Text:
 """ + JSON_SPEC.replace("{fm}", "true/false/null").replace("{ni}", "false")
 RESEARCH_TOOLS = ["--tools", "Read,Bash,WebSearch,WebFetch",
                   "--allowedTools", "Read,WebSearch,WebFetch,Bash(python3 /app/ft_tools.py:*)",
-                  "--max-turns", "30"]
+                  "--max-turns", "50"]
+RESEARCH_TIMEOUT = 480
 
 
 def claude_logged_in() -> bool:
@@ -253,7 +267,7 @@ def drop_video(item_id: str) -> None:
 
 
 async def ask_claude(item: dict, workdir: Path, model: str, subs: str, first: dict | None = None,
-                     with_images: bool = True, cands: str = "", research: bool = False) -> dict:
+                     with_images: bool = True, cands: str = "", research: bool = False, auto: str = "") -> dict:
     fields = dict(title=item.get("title") or "-", author=item.get("author") or "-",
                   comments=comments_text(item["id"]), subs=subs or "(keine Untertitel)")
     timeout = 90
@@ -266,9 +280,9 @@ async def ask_claude(item: dict, workdir: Path, model: str, subs: str, first: di
             if first.get("not_found"):
                 hint += "Diesen Titel gibt es so aber NICHT in TMDB/AniList – vermutlich falsch geschrieben, falsch " \
                         "erinnert oder ein anderer Name. Finde den richtigen offiziellen Titel.\n"
-        prompt = PROMPT_RESEARCH.format(first=hint, cands=cands, **fields)
+        prompt = PROMPT_RESEARCH.format(first=hint, cands=cands, auto=auto, **fields)
         args = list(RESEARCH_TOOLS)
-        timeout = 300
+        timeout = RESEARCH_TIMEOUT
         env["FINDTHAT_VIDEO"] = str(video_path(item["id"]))
     elif with_images:
         hint = ""
@@ -430,9 +444,29 @@ def wants_research(guess: dict, media: dict | None, options: dict) -> bool:
     return not media and bool((options.get("tmdb_api_key") or "").strip() or guess.get("is_anime"))
 
 
+async def auto_image_search(workdir: Path) -> str:
+    """Vor der Recherche: 4 Standbilder aus der Mitte rückwärts suchen, damit Claude gleich Spuren hat."""
+    import ft_tools
+    frames = [workdir / f"frame{n}.jpg" for n in (2, 3, 4, 5) if (workdir / f"frame{n}.jpg").exists()]
+    if not frames:
+        return ""
+
+    def one(f: Path) -> str:
+        try:
+            return ft_tools.reverse_search(str(f), limit=8)
+        except Exception as e:  # noqa: BLE001
+            return f"Bildersuche fehlgeschlagen: {str(e)[:120]}"
+    results = await asyncio.gather(*(asyncio.to_thread(one, f) for f in frames))
+    with (workdir / "ft_log.txt").open("a", encoding="utf-8") as log_f:
+        for f, r in zip(frames, results):
+            log_f.write(f"auto-bild {f.name}: {(r.splitlines() or [''])[0][:200]}\n")
+    return "\nAutomatische Bildersuche (schon erledigt):\n" + "\n".join(
+        f"== {f.name}:\n{r}" for f, r in zip(frames, results)) + "\n"
+
+
 async def research(session: aiohttp.ClientSession, item: dict, guess: dict, model: str, subs: str,
                    options: dict, video_task: asyncio.Task | None, found: bool) -> dict | None:
-    """Runde 3: Claude ermittelt mit Werkzeugen (Standbilder nach Zeit, Google Lens, Websuche)."""
+    """Runde 3: Claude ermittelt mit Werkzeugen (Bildersuche, Standbilder nach Zeit, Google Lens, Websuche)."""
     if video_task:
         try:
             item["frames"] = len(await video_task)
@@ -446,8 +480,9 @@ async def research(session: aiohttp.ClientSession, item: dict, guess: dict, mode
             shutil.copy(f, workdir / f.name)
         first = dict(guess)
         first["not_found"] = bool(guess.get("title") and guess.get("is_media") and not found)
-        cands = await candidate_info(session, guess, (options.get("tmdb_api_key") or "").strip())
-        better = await ask_claude(item, workdir, model, subs, first=first, cands=cands, research=True)
+        cands, auto = await asyncio.gather(
+            candidate_info(session, guess, (options.get("tmdb_api_key") or "").strip()), auto_image_search(workdir))
+        better = await ask_claude(item, workdir, model, subs, first=first, cands=cands, research=True, auto=auto)
         better["mode"] = "recherche"
         return better
     except PermissionError:
@@ -456,6 +491,11 @@ async def research(session: aiohttp.ClientSession, item: dict, guess: dict, mode
         log.warning("Recherche fehlgeschlagen für %s: %s", item["url"], e)
         return None
     finally:
+        try:
+            steps = (workdir / "ft_log.txt").read_text("utf-8").strip()
+            log.info("Recherche-Werkzeuge (%s, Modell %s):\n%s", item["id"], model, steps or "keine")
+        except OSError:
+            log.info("Recherche-Werkzeuge (%s, Modell %s): keine", item["id"], model)
         shutil.rmtree(workdir, ignore_errors=True)
 
 
@@ -976,8 +1016,9 @@ async def analyze(session: aiohttp.ClientSession, item: dict, options: dict, sav
             item["media"] = await find_media(session, guess, options)
             lap("datenbank")
         if wants_research(guess, item["media"], options):
-            step("läuft", "Claude recherchiert: weitere Bilder, Google Lens, Websuche …")
-            better = await research(session, item, guess, model, subs, options, video_task, bool(item["media"]))
+            step("läuft", "Claude recherchiert: Bildersuche, weitere Bilder, Google Lens, Websuche …")
+            better = await research(session, item, guess, options.get("claude_research_model") or "sonnet",
+                                    subs, options, video_task, bool(item["media"]))
             lap("claude_recherche")
             if better:
                 media = None

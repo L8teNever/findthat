@@ -14,6 +14,9 @@ configuration:
   claude_research:
     name: Claude researches on its own
     description: If nothing is found for sure, Claude grabs more frames, reads text in them with Google Lens and searches the web (e.g. for quotes from the subtitles). Takes longer.
+  claude_research_model:
+    name: Claude model for research
+    description: Model for the research round. sonnet is more thorough than haiku but uses more of your plan.
   cleanup_days:
     name: Clean up after days
     description: Frames, comments and thumbnails are deleted after this many days. 0 = never.

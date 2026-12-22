@@ -13,7 +13,10 @@ configuration:
     description: Modell für die Film-Erkennung (haiku ist schnell und günstig).
   claude_research:
     name: Claude recherchiert selbst
-    description: Findet Claude nichts sicher, holt es sich weitere Standbilder, liest Text darin mit Google Lens und sucht im Internet (z. B. nach Sätzen aus den Untertiteln). Dauert länger.
+    description: Findet Claude nichts sicher, sucht es Standbilder rückwärts im Netz (Bildersuche), holt sich weitere Standbilder, liest Text darin mit Google Lens und sucht im Internet (z. B. nach Sätzen aus den Untertiteln). Dauert länger.
+  claude_research_model:
+    name: Claude-Modell für die Recherche
+    description: Modell für die Recherche-Runde. sonnet ist gründlicher und hartnäckiger als haiku, braucht aber mehr vom Abo.
   cleanup_days:
     name: Aufräumen nach Tagen
     description: Standbilder, Kommentare und Vorschaubilder werden nach so vielen Tagen gelöscht. 0 = nie.

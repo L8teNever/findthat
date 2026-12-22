@@ -21,6 +21,8 @@ Eine Automation brauchst du nicht. Das Add-on hört selbst auf das Event `mobile
 | `tmdb_api_key` | Schlüssel von themoviedb.org (Einstellungen → API). API-Key (v3) oder Lese-Token (v4) gehen beide. Ohne ihn gibt es nur den Namen, kein Cover und keine Streaming-Infos (Anime kommen dann trotzdem von AniList). Anime werden immer zusätzlich bei AniList gesucht, dafür braucht es keinen Schlüssel. |
 | `tmdb_region` | Land für die Streaming-Anbieter, Standard `DE`. |
 | `claude_model` | Modell für die Erkennung, Standard `haiku`. |
+| `claude_research` | Findet Claude nichts sicher, sucht es Standbilder rückwärts im Netz (Yandex-Bildersuche), holt sich weitere Standbilder, liest Text darin mit Google Lens und sucht im Internet. Standard an. |
+| `claude_research_model` | Modell für die Recherche-Runde, Standard `sonnet` (gründlicher als `haiku`). |
 | `streaming_services` | Deine Streamingdienste. Diese Anbieter werden in FindThat grün markiert und stehen oben. |
 | `cleanup_days` | Nach so vielen Tagen werden Standbilder, Kommentare und Vorschaubild eines Eintrags gelöscht (Standard 30, `0` = nie). Titel und erkannter Film bleiben. Videos werden nie dauerhaft gespeichert. |
 

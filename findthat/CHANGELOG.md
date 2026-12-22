@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.0
+
+- **Bildersuche in der Recherche**: Standbilder werden rückwärts im Netz gesucht (wie Google Lens, technisch über Yandex, weil Google die Bildtreffer nur hinter Captcha zeigt). Vier Standbilder laufen automatisch durch, weitere kann Claude selbst schicken (`ft_tools.py bild`). Die Treffer nennen oft direkt den Filmtitel, auch auf Russisch oder Spanisch, oder Schauspieler.
+- Recherche läuft jetzt mit **Sonnet** (Option `claude_research_model`), die ersten beiden Runden bleiben bei Haiku.
+- Claude ist hartnäckiger: festes Programm vor „nicht gefunden“ (Bildersuche auswerten, mehr Standbilder, Lens, Schauspieler-Weg über Websuche, Untertitel-Zitate), bis zu ~35 Schritte und 8 Minuten.
+- Im Add-on-Log steht nach jeder Recherche, welche Werkzeuge Claude benutzt hat.
+
 ## 0.17.0
 
 - Dashboard „Filme“: Die drei Punkte und HAs eigene Knöpfe sind aus dem Kopf verschwunden, dort stehen nur noch Suchen und Filtern.
