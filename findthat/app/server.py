@@ -473,6 +473,8 @@ class App:
                 info = (await r.json()).get("data", {})
             if info.get("ingress_entry"):
                 asyncio.create_task(self.library.ensure_panel(info["ingress_entry"]))
+            else:
+                log.warning("Filme-Seitenleiste: keine Ingress-Adresse vom Supervisor (%s)", sorted(info)[:20])
             if info and not info.get("ingress_panel"):
                 await self.session.post(f"{SUPERVISOR_API}/addons/self/options",
                                         headers=self._auth(), json={"ingress_panel": True})
@@ -880,7 +882,32 @@ class App:
             elif item.get("comments_status") != "ok":
                 await fetch_comments(self.session, self.store, item)
         await self.recheck_matches()
+        await self.backfill_seasons()
         await self.backfill_analysis()
+
+    async def backfill_seasons(self) -> None:
+        """Serien von vor 0.14.4 haben keine Staffel-Liste: einmal bei TMDB nachladen (für „Folgen“ abhaken)."""
+        key = (self.options.get("tmdb_api_key") or "").strip()
+        if not key:
+            return
+        region = self.options.get("tmdb_region") or "DE"
+        done = 0
+        for item in list(self.store.items):
+            m = item.get("media")
+            if not (m and m.get("type") == "tv" and m.get("tmdb_id") and not m.get("season_list")):
+                continue
+            try:
+                d = await analyze.tmdb_details(self.session, "tv", m["tmdb_id"], key, region)
+            except Exception as e:  # noqa: BLE001
+                log.warning("Staffeln für %s nicht geladen: %s", m.get("title"), e)
+                continue
+            if d.get("season_list"):
+                m["season_list"], m["seasons"] = d["season_list"], d.get("seasons") or m.get("seasons")
+                self.store.save()
+                done += 1
+            await asyncio.sleep(0.3)
+        if done:
+            log.info("Staffeln für %d ältere Serien nachgeladen", done)
 
     async def recheck_matches(self) -> None:
         """Einmalig (0.12.2): unpassende Treffer und nicht gefundene Anime neu suchen (mit AniList)."""

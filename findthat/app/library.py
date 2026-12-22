@@ -204,7 +204,9 @@ class LibraryRoutes:
             async with self.srv.session.ws_connect("ws://supervisor/core/websocket", heartbeat=30) as ws:
                 await ws.receive_json()
                 await ws.send_json({"type": "auth", "access_token": os.environ.get("SUPERVISOR_TOKEN", "")})
-                if (await ws.receive_json()).get("type") != "auth_ok":
+                auth = await ws.receive_json()
+                if auth.get("type") != "auth_ok":
+                    log.warning("Filme-Seitenleiste: Anmeldung bei Home Assistant fehlgeschlagen: %s", auth)
                     return
                 n = 0
 
@@ -235,9 +237,11 @@ class LibraryRoutes:
                                   "cards": [{"type": "custom:findthat-filme-card"}]}]}
                 cur = (await call({"type": "lovelace/config", "url_path": DASHBOARD})).get("result")
                 if cur != cfg:
-                    await call({"type": "lovelace/config/save", "url_path": DASHBOARD, "config": cfg})
+                    r = await call({"type": "lovelace/config/save", "url_path": DASHBOARD, "config": cfg})
+                    log.info("Filme-Dashboard gespeichert: %s", r.get("success") or r.get("error"))
+                log.info("Filme-Seitenleiste bereit: /%s", DASHBOARD)
         except Exception as e:  # noqa: BLE001
-            log.warning("Filme-Seitenleiste konnte nicht eingerichtet werden: %s", e)
+            log.warning("Filme-Seitenleiste konnte nicht eingerichtet werden: %r", e)
 
 
 def _ep_sort(e: str) -> tuple[int, int]:

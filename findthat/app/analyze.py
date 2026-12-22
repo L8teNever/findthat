@@ -107,7 +107,8 @@ def comments_text(item_id: str, limit: int = 60) -> str:
 
 async def run(*cmd: str, cwd: Path | None = None, timeout: int = 180, env: dict | None = None) -> tuple[int, str, str]:
     proc = await asyncio.create_subprocess_exec(
-        *cmd, cwd=cwd, env=env, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        *cmd, cwd=cwd, env=env, stdin=asyncio.subprocess.DEVNULL,
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
     try:
         out, err = await asyncio.wait_for(proc.communicate(), timeout)
     except asyncio.TimeoutError:
@@ -210,15 +211,28 @@ async def ask_claude(item: dict, workdir: Path, model: str, subs: str, first: di
         if not (workdir / "collage.jpg").exists():  # Collage fehlgeschlagen: Einzelbilder
             hint += "\nHinweis: Statt collage.jpg gibt es nur die Einzelbilder frame1.jpg bis frame6.jpg.\n"
         prompt = PROMPT_IMAGES.format(n=FRAME_COUNT, first=hint, **fields)
-        args = ["--allowedTools", "Read", "--max-turns", "12"]
+        args = ["--tools", "Read", "--allowedTools", "Read", "--max-turns", "12"]
     else:
         prompt = PROMPT_TEXT.format(**fields)
-        args = ["--disallowedTools", "Read,Bash,Write,Edit,Glob,Grep,WebFetch,WebSearch,Task", "--max-turns", "2"]
+        args = ["--tools", "", "--max-turns", "2"]
+    env = {**os.environ, "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}
     for attempt in range(2):  # Hängt Claude, einmal neu versuchen statt Minuten zu warten
         try:
+            t0 = time.monotonic()
             code, out, err = await run("claude", "-p", prompt, "--model", model or "haiku",
-                                       "--output-format", "json", *args,
-                                       cwd=workdir, timeout=90, env=os.environ.copy())
+                                       "--output-format", "json", *args, *SLIM_ARGS,
+                                       cwd=workdir, timeout=90, env=env)
+            if code and re.search(r"unknown option|unrecognized", err, re.I):  # ältere Claude-Version
+                log.warning("Claude kennt den schlanken Aufruf nicht (%s), normaler Aufruf", err.strip()[-120:])
+                args = ["--allowedTools", "Read", "--max-turns", "12"] if with_images else \
+                       ["--disallowedTools", "Read,Bash,Write,Edit,Glob,Grep,WebFetch,WebSearch,Task", "--max-turns", "2"]
+                code, out, err = await run("claude", "-p", prompt, "--model", model or "haiku",
+                                           "--output-format", "json", *args, cwd=workdir, timeout=90, env=env)
+            try:
+                api = json.loads(out).get("duration_api_ms")
+                log.info("Claude: %.1f s, davon %.1f s Antwort", time.monotonic() - t0, (api or 0) / 1000)
+            except ValueError:
+                pass
             break
         except RuntimeError:
             if attempt:
@@ -267,6 +281,11 @@ def clean_guess(guess: dict) -> dict:
         guess["title"] = guess.get("original_title") or next(iter(guess["alt_titles"]), None)
     guess["others"] = [o for o in (guess.get("others") or []) if isinstance(o, dict) and not is_placeholder(o.get("title"))]
     return guess
+
+
+SLIM_ARGS = ["--strict-mcp-config", "--disable-slash-commands", "--setting-sources", "",
+             "--system-prompt", "Du erkennst Filme, Serien und Anime aus TikToks und anderen Kurzvideos. "
+             "Folge genau der Anweisung im Text und antworte am Ende nur mit dem verlangten JSON."]
 
 
 def text_is_enough(guess: dict) -> bool:
