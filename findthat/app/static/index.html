@@ -344,9 +344,10 @@
   body.view-filme #filme { display: block; }
   /* Kopf kommt von Home Assistant (Karte setzt .ha-bar): eigene Leiste weg, Suchfeld nur nach Tipp auf die Lupe */
   body.view-filme.ha-bar #filme .topbar { display: none; }
-  body.view-filme.ha-bar:not(.fsearching) #filme .fsearch { display: none; }
+  body.view-filme.ha-bar #filme .fsearch { display: none; }  /* Suchfeld sitzt im HA-Kopf */
   body.view-filme.ha-bar #filme > .wrap { padding-top: 0; padding-bottom: 0; }
-  body.view-filme.ha-bar.fsearching #filme > .wrap { padding-top: 12px; }
+  body.view-filme.ha-bar #detail .topbar { display: none; }  /* Zurück/Titel zeigt der HA-Kopf */
+  body.view-filme.ha-bar #detail .d-body { padding-top: 8px; }
   #fActive { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px; }
   #fActive:empty { display: none; }
   #fActive .fchip { margin: 10px 0 0; }
@@ -1554,7 +1555,8 @@ function ffMatch(m, onlyKind = false) {
   if (ff.genres.length && !(m.genres || []).some((g) => ff.genres.includes(g))) return false;
   const pv = (ff.provs.length || ff.own) ? mProvs(m) : [];
   if (ff.provs.length && !pv.some((p) => ff.provs.includes(p.key))) return false;
-  if (ff.own && !pv.some((p) => myServices.has(p.key))) return false;
+  if (ff.own === "other" && (!pv.length || pv.some((p) => myServices.has(p.key)))) return false;
+  else if (ff.own && ff.own !== "other" && !pv.some((p) => myServices.has(p.key))) return false;
   return true;
 }
 function ffSet(change) {
@@ -1584,7 +1586,8 @@ function ffHtml() {
     </div>
     ${genres.length ? `<div class="fgrp">Genre</div><div class="fcs">${genres.map(([g, n]) => chip("genre:" + g, ff.genres.includes(g), esc(g), n)).join("")}</div>` : ""}
     ${plist.length || myServices.size ? `<div class="fgrp">Streaming</div><div class="fcs">
-      ${myServices.size ? chip("own", ff.own, "Meine Abos", cnt((m) => mProvs(m).some((p) => myServices.has(p.key))), svg("star")) : ""}
+      ${myServices.size ? chip("own", ff.own === true, "Meine Abos", cnt((m) => mProvs(m).some((p) => myServices.has(p.key))), svg("star")) : ""}
+      ${chip("own:other", ff.own === "other", myServices.size ? "Nicht in meinen Abos" : "Bei einem Anbieter", cnt((m) => { const pv = mProvs(m); return pv.length && !pv.some((p) => myServices.has(p.key)); }))}
       ${plist.map(([p, n]) => chip("prov:" + p.key, ff.provs.includes(p.key), esc(p.label), n, pvChipIcon(p))).join("")}
     </div>` : ""}
     ${fRes !== null ? `<div class="facts" style="margin-top:14px">Bei Suchtreffern wirkt nur „Art“. Genre und Anbieter kennt FindThat erst, wenn ein Titel schon auf einer Liste ist.</div>` : ""}
@@ -1597,7 +1600,7 @@ function renderFActive() {
   $("fActive").innerHTML = [
     ff.kind ? c("kind:", KIND_LBL[ff.kind]) : "",
     ...ff.genres.map((g) => c("genre:" + g, g)),
-    ff.own ? c("own", "Meine Abos") : "",
+    ff.own ? c(ff.own === "other" ? "own:other" : "own", ff.own === "other" ? (myServices.size ? "Nicht in meinen Abos" : "Bei einem Anbieter") : "Meine Abos") : "",
     ...ff.provs.map((k) => c("prov:" + k, mProvs(Object.values(lib.titles).find((m) => mProvs(m).some((p) => p.key === k)) || {}).find((p) => p.key === k)?.label || k)),
   ].join("");
   $("fFilterBtn").classList.toggle("act", !!ffCount());
@@ -1613,14 +1616,29 @@ document.addEventListener("click", (e) => {
     else if (what === "kind") ff.kind = ff.kind === val ? "" : val;
     else if (what === "genre") ff.genres = tog(ff.genres);
     else if (what === "prov") ff.provs = tog(ff.provs);
-    else if (what === "own") ff.own = !ff.own;
+    else if (what === "own") ff.own = val === "other" ? (ff.own === "other" ? false : "other") : ff.own === true ? false : true;
   });
 });
 $("fFilterBtn").onclick = () => findthatCmd("filter");
 
 // Knöpfe im Kopf von Home Assistant (die Karte „Filme“ ruft das auf)
 function findthatCmd(cmd) {
-  if (document.body.classList.contains("detail-open")) closeDetail();
+  const detail = document.body.classList.contains("detail-open");
+  if (typeof cmd === "object" && cmd) {  // aus dem HA-Kopf: Suchtext, Suche an/aus, Knopf der Detailseite
+    if (cmd.action) return detail && $(cmd.action)?.click();
+    if ("q" in cmd) { if (detail) closeDetail(); if ($("fq").value !== cmd.q) { $("fq").value = cmd.q; filmeSearch(); } return; }
+    if ("search" in cmd) {
+      if (detail) closeDetail();
+      if (sheetMode) closeSheet();
+      document.body.classList.toggle("fsearching", !!cmd.search);
+      if (!cmd.search && $("fq").value) { $("fq").value = ""; filmeSearch(); }
+      if (cmd.search) window.scrollTo(0, 0);
+      return ftState();
+    }
+    return;
+  }
+  if (cmd === "back") return detail && closeDetail();
+  if (detail) closeDetail();
   if (cmd === "filter") return sheetMode === "ffilter" ? closeSheet() : openSheet("ffilter", null);
   if (cmd !== "search") return;
   if (sheetMode) closeSheet();
@@ -1632,13 +1650,28 @@ function findthatCmd(cmd) {
   ftState();
 }
 window.findthatCmd = findthatCmd;
+let ftLast = "";
 function ftState() {
-  if (window.parent !== window) window.parent.postMessage({ type: "findthat/state", filter: ffCount(), search: document.body.classList.contains("fsearching") }, "*");
+  if (window.parent === window) return;
+  const open = document.body.classList.contains("detail-open");
+  const detail = open ? {
+    title: $("dTitle")?.textContent || "",
+    actions: [...document.querySelectorAll("#detail .topbar .iconbtn[id]:not(#dBack)")].map((b) => ({ id: b.id, label: b.title || "" })),
+  } : null;
+  const st = { type: "findthat/state", filter: ffCount(), search: document.body.classList.contains("fsearching"), detail };
+  const sig = JSON.stringify(st);
+  if (sig !== ftLast) { ftLast = sig; window.parent.postMessage(st, "*"); }
 }
+// Detailseite auf/zu, Titel geändert: dem HA-Kopf Bescheid sagen
+let ftObsT = 0;
+new MutationObserver(() => { clearTimeout(ftObsT); ftObsT = setTimeout(ftState, 30); })
+  .observe(document.body, { attributes: true, attributeFilter: ["class"] });
+new MutationObserver(() => { clearTimeout(ftObsT); ftObsT = setTimeout(ftState, 30); })
+  .observe($("detail"), { childList: true, subtree: true, characterData: true });
 window.addEventListener("message", (ev) => {
   if (ev.source !== window.parent || !FILME) return;
   if (ev.data?.type === "findthat/hello") {
-    if (!document.body.classList.contains("ha-bar")) { document.body.classList.add("ha-bar"); ftState(); }
+    if (!document.body.classList.contains("ha-bar")) { document.body.classList.add("ha-bar"); ftLast = ""; ftState(); }
   } else if (ev.data?.type === "findthat/cmd") findthatCmd(ev.data.cmd);
 });
 $("fqX").onclick = () => { $("fq").value = ""; filmeSearch(); $("fq").focus(); };

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.17.0
+
+- Dashboard „Filme“: Die drei Punkte und HAs eigene Knöpfe sind aus dem Kopf verschwunden, dort stehen nur noch Suchen und Filtern.
+- Suchen klappt jetzt direkt im HA-Kopf als Suchfeld auf (mit Zurück-Pfeil und ✕ zum Leeren), wie in anderen HA-Ansichten.
+- Detailansicht: Es gibt keinen zweiten Kopf mehr. Der HA-Kopf wird zur Detail-Leiste mit Zurück-Pfeil, Titel und den Knöpfen der Seite (Neu laden, Mehr Infos).
+- Neuer Filter „Nicht in meinen Abos“: Titel, die nur bei Anbietern laufen, die du nicht als Abo markiert hast.
+
 ## 0.16.0
 
 - **Claude recherchiert selbst**: Findet die Erkennung keinen sicheren Titel (oder TMDB/AniList kennen ihn nicht), startet eine dritte Runde. Claude entscheidet selbst, welche Werkzeuge es nutzt:
