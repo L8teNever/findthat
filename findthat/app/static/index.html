@@ -1002,6 +1002,7 @@ function embedInHa() {
   } catch (e) { /* anderes Origin */ }
   window.addEventListener("message", (ev) => {
     if (ev.source !== window.parent || ev.data?.type !== "home-assistant/properties") return;
+    haNarrow = !!ev.data.narrow;
     document.body.classList.toggle("ha-narrow", !!ev.data.narrow || hasHeader());
     const ins = ev.data.safeAreaInsets || {};
     document.documentElement.style.setProperty("--sat", ins.top || "0px");
@@ -1010,7 +1011,25 @@ function embedInHa() {
   window.parent.postMessage({ type: "home-assistant/subscribe-properties", handleSafeArea: true }, "*");
   [0, 300, 1000, 3000].forEach((t) => setTimeout(hideForeignHeaders, t));
   window.addEventListener("resize", () => setTimeout(hideForeignHeaders, 200));
+  setTimeout(reportLayout, 4000);
   window.addEventListener("pagehide", () => window.parent.postMessage({ type: "home-assistant/unsubscribe-properties" }, "*"));
+}
+// Maße an den Server melden (Fehlersuche „unten abgeschnitten“), landet als sensor.findthat_layout
+function reportLayout() {
+  const d = {
+    win_w: innerWidth, win_h: innerHeight, vv_h: Math.round(window.visualViewport?.height || 0),
+    doc_h: document.documentElement.scrollHeight, scroll_y: Math.round(scrollY), narrow: haNarrow,
+    sat: getComputedStyle(document.documentElement).getPropertyValue("--sat"), sab: getComputedStyle(document.documentElement).getPropertyValue("--sab"),
+    hidden_headers: hiddenHeaders, body_class: document.body.className,
+  };
+  try {
+    const fe = window.frameElement, pw = fe.ownerDocument.defaultView, r = fe.getBoundingClientRect(), cs = pw.getComputedStyle(fe);
+    Object.assign(d, { parent_h: pw.innerHeight, parent_vv_h: Math.round(pw.visualViewport?.height || 0), frame_top: Math.round(r.top), frame_h: Math.round(r.height),
+      frame_pad: cs.padding, frame_inline: fe.getAttribute("style") || "", frame_class: fe.className });
+    const host = fe.getRootNode().host, hr = host.getBoundingClientRect();
+    Object.assign(d, { host: host.tagName, host_top: Math.round(hr.top), host_h: Math.round(hr.height) });
+  } catch (e) { d.err = String(e).slice(0, 100); }
+  api("api/layout", { method: "POST", body: JSON.stringify(d) }).catch(() => {});
 }
 // Manche Themes/Plugins setzen (auch am PC) eine eigene Titelleiste mit dem Add-on-Namen über
 // das iframe. Wir suchen Geschwister oberhalb des iframes (auch über Shadow-Grenzen) und blenden sie aus.
@@ -1019,7 +1038,9 @@ function textOf(el) {
   try { if (el.shadowRoot) t += " " + el.shadowRoot.textContent; } catch (e) { /* egal */ }
   return t;
 }
+let haNarrow = false, hiddenHeaders = 0;
 function hideForeignHeaders() {
+  if (haNarrow || document.body.classList.contains("ha-narrow")) return; // am Handy reicht das .header-CSS
   let fe = null;
   try { fe = window.frameElement; } catch (e) { return; }
   if (!fe) return;
@@ -1034,7 +1055,7 @@ function hideForeignHeaders() {
         if (r.height > 0 && r.height < 160 && r.bottom <= before.top + 4 && r.right > before.left + 20
             && /findthat/i.test(textOf(sib))) {
           sib.style.setProperty("display", "none", "important");
-          hidden = true;
+          hidden = true; hiddenHeaders++;
         }
       }
       node = node.parentElement || node.getRootNode?.().host || null;

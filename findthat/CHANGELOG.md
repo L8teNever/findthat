@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.3
+- Ausblenden fremder Titelleisten nur noch am PC, am Handy nicht mehr (konnte die Seite unten abschneiden).
+- Meldet die Seitenmaße einmal als `sensor.findthat_layout` (Fehlersuche).
+
 ## 0.11.2
 - Ist der Film gefunden, während das Menü mit der Erkennung offen ist, öffnet sich direkt die Detailseite.
 

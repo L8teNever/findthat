@@ -667,6 +667,23 @@ class App:
             raise web.HTTPNotFound()
         return web.FileResponse(path, headers={"Cache-Control": "no-cache"})
 
+    async def layout(self, request: web.Request) -> web.Response:
+        """Maße der Seite im HA-iframe (zur Fehlersuche), landen als sensor.findthat_layout in HA."""
+        try:
+            data = await request.json()
+        except ValueError:
+            raise web.HTTPBadRequest()
+        data = {str(k)[:40]: v for k, v in list(data.items())[:40] if isinstance(v, (int, float, str, bool))}
+        data["user"] = self.request_user(request)[1]
+        log.info("Layout: %s", json.dumps(data, ensure_ascii=False))
+        if SUPERVISOR_TOKEN:
+            try:
+                await self.session.post(f"{HA_API}/states/sensor.findthat_layout", headers=self._auth(),
+                                        json={"state": time.strftime("%H:%M:%S"), "attributes": data})
+            except Exception:  # noqa: BLE001
+                pass
+        return web.json_response({"ok": True})
+
     async def status(self, _: web.Request) -> web.Response:
         return web.json_response({
             "claude_login": analyze.claude_logged_in(),
@@ -872,6 +889,7 @@ class App:
         app.router.add_post("/api/items/{id}/analyze", self.analyze_item)
         app.router.add_get("/api/frame/{id}/{n}", self.frame)
         app.router.add_get("/api/status", self.status)
+        app.router.add_post("/api/layout", self.layout)
         app.router.add_get("/api/me", self.me)
         app.router.add_get("/api/prefs", self.get_prefs)
         app.router.add_put("/api/prefs", self.put_prefs)
