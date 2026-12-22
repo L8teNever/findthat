@@ -158,7 +158,7 @@ async def tiktok_details(session: aiohttp.ClientSession, item: dict, url: str) -
         info = (scope.get("webapp.video-detail") or {}).get("itemInfo", {}).get("itemStruct") or {}
         author = info.get("author") or {}
         video = info.get("video") or {}
-        item["title"] = item.get("title") or (info.get("desc") or "").strip()[:300]
+        item["title"] = item.get("title") or (info.get("desc") or "").strip()[:3000]
         item["author"] = item.get("author") or author.get("uniqueId") or author.get("nickname", "")
         item["thumb_src"] = item.get("thumb_src") or video.get("cover") or video.get("originCover") or ""
     except Exception as e:  # noqa: BLE001

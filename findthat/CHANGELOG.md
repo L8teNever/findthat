@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.14.5
+- Erkennung: Die TikTok-Beschreibung wird nicht mehr nach 300 Zeichen abgeschnitten. Steht der Name erst am Ende (z. B. "Name: …"), sieht Claude ihn jetzt vollständig.
+
 ## 0.14.4
 - Serien und Animes: Auch auf der Detailseite eines TikToks gibt es jetzt die Folgen-Liste. Du kannst einzelne Folgen oder ganze Staffeln als gesehen abhaken, genau wie auf der Filme-Seite.
 - Animes, die gerade noch laufen, bekommen eine Folgen-Liste mit allen schon erschienenen Folgen. Vorher gab es bei offener Folgenzahl gar keine.

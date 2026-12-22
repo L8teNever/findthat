@@ -141,7 +141,14 @@ async def fetch_subtitles(item: dict) -> str:
     try:
         await run("yt-dlp", "-q", "--no-warnings", "--no-playlist", "--skip-download",
                   "--write-subs", "--write-auto-subs", "--sub-langs", "all", "--sub-format", "vtt/best",
+                  "--write-description",
                   "-o", str(target / "s.%(ext)s"), item.get("final_url") or item["url"], timeout=40)
+        desc = target / "s.description"
+        if desc.exists():
+            full = desc.read_text("utf-8", "ignore").strip()[:3000]
+            if len(full) > len(item.get("title") or ""):
+                item["title"] = full  # Beschreibung ungekürzt, z. B. "Name: …" am Ende
+            desc.unlink()
         files = sorted(target.glob("s.*"), key=_sub_rank)
         for f in files:
             text = vtt_text(f.read_text("utf-8", "ignore"))
