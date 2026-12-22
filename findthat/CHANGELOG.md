@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.16.0
+
+- **Claude recherchiert selbst**: Findet die Erkennung keinen sicheren Titel (oder TMDB/AniList kennen ihn nicht), startet eine dritte Runde. Claude entscheidet selbst, welche Werkzeuge es nutzt:
+  - weitere Standbilder an Zeitpunkten, die es selbst wählt (`ft_tools.py frame`)
+  - Google Lens (chrome-lens-py) liest Text in Bildern (Abspann, Logos, Titel-Einblendungen, auch Japanisch/Koreanisch) und übersetzt ihn
+  - Websuche, z. B. nach Sätzen aus den Untertiteln, Figurennamen oder Hinweisen aus den Kommentaren
+  Danach vergleicht es die Hinweise. Abschaltbar mit der Option `claude_research`. In der Shell darf Claude nur die FindThat-Werkzeuge aufrufen.
+
 ## 0.15.0
 
 - Dashboard „Filme“: nur noch der Kopf von Home Assistant, die eigene zweite Kopfzeile ist weg. Oben rechts im HA-Kopf gibt es jetzt **Suchen** (blendet das Suchfeld ein) und **Filtern**.

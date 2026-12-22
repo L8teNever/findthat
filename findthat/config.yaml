@@ -1,5 +1,5 @@
 name: FindThat
-version: "0.15.0"
+version: "0.16.0"
 slug: findthat
 description: Teile TikToks, Reels und Links an Home Assistant und finde sie auf einer eigenen Seite wieder.
 url: https://github.com/L8teNever/findthat
@@ -21,6 +21,7 @@ options:
   tmdb_api_key: ""
   tmdb_region: DE
   claude_model: haiku
+  claude_research: true
   cleanup_days: 30
   streaming_services: []
 schema:
@@ -29,6 +30,7 @@ schema:
   tmdb_api_key: password?
   tmdb_region: str
   claude_model: str
+  claude_research: bool?
   cleanup_days: int(0,3650)?
   streaming_services:
     - "list(Netflix|Amazon Prime Video|Disney Plus|WOW|Sky Go|Paramount Plus|RTL+|Joyn|Joyn Plus|Crunchyroll|Apple TV|MagentaTV|YouTube Premium|DAZN|Discovery+|MUBI|ARD Mediathek|ZDF|Arte|Pluto TV)"

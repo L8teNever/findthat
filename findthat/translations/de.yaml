@@ -11,6 +11,9 @@ configuration:
   claude_model:
     name: Claude-Modell
     description: Modell für die Film-Erkennung (haiku ist schnell und günstig).
+  claude_research:
+    name: Claude recherchiert selbst
+    description: Findet Claude nichts sicher, holt es sich weitere Standbilder, liest Text darin mit Google Lens und sucht im Internet (z. B. nach Sätzen aus den Untertiteln). Dauert länger.
   cleanup_days:
     name: Aufräumen nach Tagen
     description: Standbilder, Kommentare und Vorschaubilder werden nach so vielen Tagen gelöscht. 0 = nie.

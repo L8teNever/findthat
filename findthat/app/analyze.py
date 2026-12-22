@@ -93,6 +93,37 @@ Antworte am Ende NUR mit diesem JSON, ohne weiteren Text:
 """ + JSON_SPEC.replace("{fm}", "true/false/null").replace("{ni}", "false")
 
 
+# Runde 3: Recherche – Claude entscheidet selbst, welche Werkzeuge es braucht
+PROMPT_RESEARCH = """Du bekommst einen TikTok-Clip: Beschreibung, Untertitel und die beliebtesten Kommentare.
+Bisher ist der Titel nicht sicher gefunden. Du bist jetzt der Ermittler und hast Werkzeuge:
+
+- Read: Bilder ansehen. Im Ordner liegen collage.jpg (6 Standbilder, links oben nach rechts unten,
+  gleichmäßig über das Video verteilt) und frame1.jpg bis frame6.jpg.
+- Bash, NUR diese Befehle:
+  python3 /app/ft_tools.py info              → Länge des Videos
+  python3 /app/ft_tools.py frame 3.5 12 20   → neue Standbilder an diesen Sekunden (t3.5.jpg, t12.jpg …),
+                                               danach mit Read ansehen. Gut für Szenen mit Gesicht, Abspann,
+                                               Titel-Einblendung, Logo, Schild oder Text im Bild.
+  python3 /app/ft_tools.py lens t12.jpg      → Google Lens liest Text im Bild (auch Japanisch, Koreanisch,
+                                               Chinesisch) und übersetzt ihn – für Titel, Logos, Untertitel im Bild.
+  Jeden Befehl einzeln aufrufen, ohne ";", "&&" oder Pipes – andere Befehle sind gesperrt.
+- WebSearch / WebFetch: im Internet suchen. Suche z. B. nach einem markanten Satz aus den Untertiteln in
+  Anführungszeichen, nach Figurennamen, nach Text aus den Bildern, nach dem Titel-Kandidaten + "drama"/"anime",
+  oder nach Hinweisen aus den Kommentaren. Seiten wie TMDB, IMDb, MyDramaList, AniList, MyAnimeList, Wikipedia
+  bestätigen Titel.
+
+Vorgehen: Entscheide selbst, was am meisten bringt, und arbeite zügig (höchstens etwa 12 Schritte).
+Sammle Hinweise, prüfe Kandidaten gegen Bilder, Untertitel und Handlung und vergleiche die Ergebnisse.
+Nimm einen Titel nur, wenn mehrere Hinweise zusammenpassen; sonst "title": null und "confidence": "niedrig".
+In "reason" schreib kurz, welche Hinweise den Ausschlag gaben (z. B. "Lens-Text im Abspann + IMDb").
+""" + HINTS + """{first}{cands}
+Antworte am Ende NUR mit diesem JSON, ohne weiteren Text:
+""" + JSON_SPEC.replace("{fm}", "true/false/null").replace("{ni}", "false")
+RESEARCH_TOOLS = ["--tools", "Read,Bash,WebSearch,WebFetch",
+                  "--allowedTools", "Read,WebSearch,WebFetch,Bash(python3 /app/ft_tools.py:*)",
+                  "--max-turns", "30"]
+
+
 def claude_logged_in() -> bool:
     return (CLAUDE_DIR / ".credentials.json").exists()
 
@@ -183,7 +214,7 @@ async def extract_frames(item: dict) -> list[Path]:
     if target.exists():
         shutil.rmtree(target)
     target.mkdir(parents=True)
-    video = Path(f"/tmp/findthat_{item['id']}.mp4")
+    video = video_path(item["id"])
     try:
         code, _, err = await run("yt-dlp", "-q", "--no-warnings", "--no-playlist",
                                  "-f", "best[height<=480][ext=mp4]/best[height<=720][ext=mp4]/best[ext=mp4]/best",
@@ -206,17 +237,40 @@ async def extract_frames(item: dict) -> list[Path]:
             await run("ffmpeg", "-y", "-v", "error", "-start_number", "1", "-i", str(target / "frame%d.jpg"),
                       "-vf", "scale=320:-2,tile=3x2:padding=6:color=white", "-frames:v", "1", "-q:v", "4",
                       str(target / "collage.jpg"), timeout=60)
-        return frames
-    finally:
-        for f in Path("/tmp").glob(f"findthat_{item['id']}.*"):  # Video samt .part-Resten weg
-            f.unlink(missing_ok=True)
+        return frames  # Video bleibt für die Recherche-Runde liegen, drop_video() räumt auf
+    except BaseException:
+        drop_video(item["id"])
+        raise
+
+
+def video_path(item_id: str) -> Path:
+    return Path(f"/tmp/findthat_{item_id}.mp4")
+
+
+def drop_video(item_id: str) -> None:
+    for f in Path("/tmp").glob(f"findthat_{item_id}.*"):  # Video samt .part-Resten weg
+        f.unlink(missing_ok=True)
 
 
 async def ask_claude(item: dict, workdir: Path, model: str, subs: str, first: dict | None = None,
-                     with_images: bool = True, cands: str = "") -> dict:
+                     with_images: bool = True, cands: str = "", research: bool = False) -> dict:
     fields = dict(title=item.get("title") or "-", author=item.get("author") or "-",
                   comments=comments_text(item["id"]), subs=subs or "(keine Untertitel)")
-    if with_images:
+    timeout = 90
+    env = {**os.environ, "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}
+    if research:
+        hint = ""
+        if first and (first.get("title") or first.get("reason")):
+            hint = (f"\nBisheriger Stand: Titel \"{first.get('title') or '–'}\" (Sicherheit "
+                    f"{first.get('confidence') or '?'}). Begründung: {first.get('reason') or '–'}\n")
+            if first.get("not_found"):
+                hint += "Diesen Titel gibt es so aber NICHT in TMDB/AniList – vermutlich falsch geschrieben, falsch " \
+                        "erinnert oder ein anderer Name. Finde den richtigen offiziellen Titel.\n"
+        prompt = PROMPT_RESEARCH.format(first=hint, cands=cands, **fields)
+        args = list(RESEARCH_TOOLS)
+        timeout = 300
+        env["FINDTHAT_VIDEO"] = str(video_path(item["id"]))
+    elif with_images:
         hint = ""
         if first and first.get("title"):
             hint = (f"\nEin erster Blick nur auf den Text tippte auf: \"{first['title']}\" "
@@ -228,28 +282,32 @@ async def ask_claude(item: dict, workdir: Path, model: str, subs: str, first: di
     else:
         prompt = PROMPT_TEXT.format(**fields)
         args = ["--tools", "", "--max-turns", "2"]
-    env = {**os.environ, "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}
     for attempt in range(2):  # Hängt Claude, einmal neu versuchen statt Minuten zu warten
         try:
             t0 = time.monotonic()
             code, out, err = await run("claude", "-p", prompt, "--model", model or "haiku",
                                        "--output-format", "json", *args, *SLIM_ARGS,
-                                       cwd=workdir, timeout=90, env=env)
+                                       cwd=workdir, timeout=timeout, env=env)
             if code and re.search(r"unknown option|unrecognized", err, re.I):  # ältere Claude-Version
                 log.warning("Claude kennt den schlanken Aufruf nicht (%s), normaler Aufruf", err.strip()[-120:])
                 args = ["--allowedTools", "Read", "--max-turns", "12"] if with_images else \
                        ["--disallowedTools", "Read,Bash,Write,Edit,Glob,Grep,WebFetch,WebSearch,Task", "--max-turns", "2"]
+                if research:
+                    args = RESEARCH_TOOLS[2:]
                 code, out, err = await run("claude", "-p", prompt, "--model", model or "haiku",
-                                           "--output-format", "json", *args, cwd=workdir, timeout=90, env=env)
+                                           "--output-format", "json", *args, cwd=workdir, timeout=timeout, env=env)
             try:
                 api = json.loads(out).get("duration_api_ms")
-                log.info("Claude: %.1f s, davon %.1f s Antwort", time.monotonic() - t0, (api or 0) / 1000)
+                log.info("Claude%s: %.1f s, davon %.1f s Antwort, %s Schritte", " (Recherche)" if research else "",
+                         time.monotonic() - t0, (api or 0) / 1000, json.loads(out).get("num_turns"))
             except ValueError:
                 pass
             break
         except RuntimeError:
+            if research:
+                raise RuntimeError(f"Claude-Recherche hat länger als {timeout} s gebraucht")
             if attempt:
-                raise RuntimeError("Claude hat zweimal länger als 90 s gebraucht")
+                raise RuntimeError(f"Claude hat zweimal länger als {timeout} s gebraucht")
             log.warning("Claude hängt bei %s, neuer Versuch", item["url"])
     try:
         result = json.loads(out)
@@ -356,6 +414,49 @@ def text_is_enough(guess: dict) -> bool:
         return False
     # sicher KI oder YouTube-Projekt ohne Titel: Bilder bringen nichts mehr
     return bool((guess.get("is_media") and guess.get("title")) or guess.get("origin") in ("ki", "youtube"))
+
+
+def wants_research(guess: dict, media: dict | None, options: dict) -> bool:
+    """Recherche-Runde nur, wenn es nach Film/Serie/Anime aussieht, aber nichts sicher gefunden ist."""
+    if options.get("claude_research") is False:
+        return False
+    if guess.get("origin") in ("ki", "youtube") and guess.get("confidence") == "hoch":
+        return False
+    if not guess.get("is_media"):
+        return guess.get("confidence") == "niedrig"
+    if not guess.get("title") or guess.get("confidence") == "niedrig":
+        return True
+    # Titel da, aber nirgends gefunden (ohne TMDB-Schlüssel findet nur AniList Anime)
+    return not media and bool((options.get("tmdb_api_key") or "").strip() or guess.get("is_anime"))
+
+
+async def research(session: aiohttp.ClientSession, item: dict, guess: dict, model: str, subs: str,
+                   options: dict, video_task: asyncio.Task | None, found: bool) -> dict | None:
+    """Runde 3: Claude ermittelt mit Werkzeugen (Standbilder nach Zeit, Google Lens, Websuche)."""
+    if video_task:
+        try:
+            item["frames"] = len(await video_task)
+        except Exception as e:  # noqa: BLE001 – dann eben ohne Video, Websuche geht trotzdem
+            log.info("Recherche ohne Video: %s", e)
+    workdir = Path(f"/tmp/findthat_res_{item['id']}")
+    shutil.rmtree(workdir, ignore_errors=True)
+    workdir.mkdir(parents=True)
+    try:
+        for f in (FRAMES_DIR / item["id"]).glob("*.jpg"):
+            shutil.copy(f, workdir / f.name)
+        first = dict(guess)
+        first["not_found"] = bool(guess.get("title") and guess.get("is_media") and not found)
+        cands = await candidate_info(session, guess, (options.get("tmdb_api_key") or "").strip())
+        better = await ask_claude(item, workdir, model, subs, first=first, cands=cands, research=True)
+        better["mode"] = "recherche"
+        return better
+    except PermissionError:
+        raise
+    except Exception as e:  # noqa: BLE001 – Recherche ist ein Bonus, die alte Antwort bleibt
+        log.warning("Recherche fehlgeschlagen für %s: %s", item["url"], e)
+        return None
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
 
 
 # ---------- AniList: Anime-Datenbank (kostenlos, ohne Schlüssel) ----------
@@ -800,7 +901,7 @@ async def analyze(session: aiohttp.ClientSession, item: dict, options: dict, sav
 
     def lap(name: str) -> None:
         now = time.monotonic()
-        timings[name] = round(now - mark[0], 1)
+        timings[name] = round(timings.get(name, 0) + now - mark[0], 1)
         mark[0] = now
 
     def step(status: str, text: str = "") -> None:
@@ -868,16 +969,32 @@ async def analyze(session: aiohttp.ClientSession, item: dict, options: dict, sav
                 guess["mode"] = "bilder"
             else:
                 guess["mode"] = "text"
+        key = (options.get("tmdb_api_key") or "").strip()
+        item["media"] = None
+        if guess.get("is_media") and guess.get("title"):
+            step("läuft", "Suche bei AniList und TMDB …" if guess.get("is_anime") else "Suche bei TMDB …")
+            item["media"] = await find_media(session, guess, options)
+            lap("datenbank")
+        if wants_research(guess, item["media"], options):
+            step("läuft", "Claude recherchiert: weitere Bilder, Google Lens, Websuche …")
+            better = await research(session, item, guess, model, subs, options, video_task, bool(item["media"]))
+            lap("claude_recherche")
+            if better:
+                media = None
+                if better.get("is_media") and better.get("title"):
+                    step("läuft", "Suche bei AniList und TMDB …" if better.get("is_anime") else "Suche bei TMDB …")
+                    media = await find_media(session, better, options)
+                    lap("datenbank")
+                # Neue Antwort nur, wenn sie etwas findet oder vorher gar nichts gefunden war
+                if media or (not item["media"] and better.get("title")):
+                    guess, item["media"] = better, media
+                else:
+                    guess.setdefault("research", better.get("reason"))
         item["analysis"] = guess
         if not guess.get("is_media") or not guess.get("title"):
-            item["media"] = None
             # Film/Anime, aber kein Titel: „nicht gefunden“ statt „kein Film“
             step("nicht_gefunden" if guess.get("is_media") else "kein_film")
             return
-        key = (options.get("tmdb_api_key") or "").strip()
-        step("läuft", "Suche bei AniList und TMDB …" if guess.get("is_anime") else "Suche bei TMDB …")
-        item["media"] = await find_media(session, guess, options)
-        lap("datenbank")
         if not item["media"] and not key:
             step("ok", "Ohne TMDB-Schlüssel kein Cover und keine Streaming-Infos")
             return
@@ -899,3 +1016,8 @@ async def analyze(session: aiohttp.ClientSession, item: dict, options: dict, sav
         lap("abbruch")
         log.warning("Erkennung fehlgeschlagen für %s: %s", item["url"], e)
         step("fehler", str(e)[:300])
+    finally:
+        if video_task is None or video_task.done():
+            drop_video(item["id"])
+        else:  # Video lädt noch (Text reichte): danach wegräumen
+            video_task.add_done_callback(lambda _t: drop_video(item["id"]))

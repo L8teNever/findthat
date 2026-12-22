@@ -1074,13 +1074,13 @@ function moreHtml(i) {
   if (g.origin) secs.push(`<div class="more-sec"><h4>Was ist der Clip?</h4>${originHead(g)}</div>`);
   if (g.reason) secs.push(`<div class="more-sec"><h4>Warum das?</h4>${esc(g.reason)}
     <div class="facts" style="margin-top:6px">${[g.confidence && `Sicherheit: ${esc(g.confidence)}`,
-      g.mode === "text" ? "Nur aus Kommentaren und Untertiteln" : g.mode === "bilder" ? "Mit Bildern geprüft" : "",
+      g.mode === "text" ? "Nur aus Kommentaren und Untertiteln" : g.mode === "bilder" ? "Mit Bildern geprüft" : g.mode === "recherche" ? "Selbst recherchiert (Bilder, Google Lens, Web)" : "",
       g.frames_match === true ? "Bilder passen" : g.frames_match === false ? "Bilder passen nicht eindeutig" : ""].filter(Boolean).join(" · ")}</div></div>`);
   const tm = i.analysis_timings;
   if (tm?.total) {
     const sinceShare = i.analysis_done && i.analysis_done - i.time < 900 ? i.analysis_done - i.time : 0;
     const parts = [["untertitel", "Untertitel"], ["claude", g.mode ? "Claude (Text)" : "Claude"], ["video", g.mode ? "Warten aufs Video" : "Video & Bilder"],
-      ["claude_bilder", "Claude (Bilder)"], ["tmdb", "TMDB"], ["datenbank", "Datenbanken"], ["justwatch", "JustWatch"]].filter(([k]) => tm[k] != null)
+      ["claude_bilder", "Claude (Bilder)"], ["claude_recherche", "Claude (Recherche)"], ["tmdb", "TMDB"], ["datenbank", "Datenbanken"], ["justwatch", "JustWatch"]].filter(([k]) => tm[k] != null)
       .map(([k, l]) => `${l} ${secs_(tm[k])}`);
     secs.push(`<div class="more-sec"><h4>Wie schnell?</h4><div class="set-row">${svg("timer")}<div>
       <b style="font-size:20px">${secs_(tm.total)}</b> für die Erkennung
