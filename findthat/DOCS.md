@@ -22,6 +22,7 @@ Eine Automation brauchst du nicht. Das Add-on hört selbst auf das Event `mobile
 ## Auf der Seite
 
 - Suchen, nach Plattform filtern, offen/erledigt
+- Tipp auf eine Kachel: Detailansicht, bei TikTok mit allen Kommentaren und Antworten
 - Notiz pro Eintrag
 - Link von Hand einfügen
 - Vorschaubilder werden lokal gespeichert, weil TikTok-Bildlinks nach ein paar Stunden ablaufen

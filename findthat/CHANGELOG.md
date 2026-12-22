@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+- TikTok: alle Kommentare samt Antworten werden automatisch geladen und in einer Detailansicht angezeigt (Tipp auf die Kachel).
+- TikTok: Titel, Autor und Vorschaubild kommen jetzt aus den Seitendaten (oEmbed liefert sie nicht mehr).
+
 ## 0.3.0
 - Neues Design im Stil des Home-Assistant-Dashboards, übernimmt das aktive HA-Theme.
 - Einträge nach Plattform gruppiert, Kacheln mit Vorschaubild, Aktionen im Mehr-Menü.

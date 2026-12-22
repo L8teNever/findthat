@@ -19,6 +19,7 @@ from aiohttp import web
 DATA_DIR = Path(os.environ.get("FINDTHAT_DATA", "/data"))
 ITEMS_FILE = DATA_DIR / "items.json"
 THUMB_DIR = DATA_DIR / "thumbs"
+COMMENTS_DIR = DATA_DIR / "comments"
 OPTIONS_FILE = DATA_DIR / "options.json"
 STATIC_DIR = Path(__file__).parent / "static"
 PORT = int(os.environ.get("FINDTHAT_PORT", "8099"))
@@ -63,6 +64,7 @@ class Store:
     def __init__(self) -> None:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         THUMB_DIR.mkdir(parents=True, exist_ok=True)
+        COMMENTS_DIR.mkdir(parents=True, exist_ok=True)
         try:
             self.items: list[dict] = json.loads(ITEMS_FILE.read_text())
         except (OSError, ValueError):
@@ -115,6 +117,25 @@ def meta_tag(page: str, prop: str) -> str:
     return ""
 
 
+async def tiktok_details(session: aiohttp.ClientSession, item: dict, url: str) -> None:
+    """Titel, Autor und Cover aus den eingebetteten Seitendaten der TikTok-Videoseite."""
+    try:
+        async with session.get(url, headers=TT_HEADERS, timeout=aiohttp.ClientTimeout(total=20)) as r:
+            page = await r.text()
+        m = re.search(r'<script[^>]+id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)</script>', page, re.S)
+        if not m:
+            return
+        scope = json.loads(m.group(1)).get("__DEFAULT_SCOPE__", {})
+        info = (scope.get("webapp.video-detail") or {}).get("itemInfo", {}).get("itemStruct") or {}
+        author = info.get("author") or {}
+        video = info.get("video") or {}
+        item["title"] = item.get("title") or (info.get("desc") or "").strip()[:300]
+        item["author"] = item.get("author") or author.get("uniqueId") or author.get("nickname", "")
+        item["thumb_src"] = item.get("thumb_src") or video.get("cover") or video.get("originCover") or ""
+    except Exception as e:  # noqa: BLE001
+        log.warning("TikTok-Details fehlgeschlagen %s: %s", url, e)
+
+
 async def enrich(session: aiohttp.ClientSession, store: Store, item: dict) -> None:
     """Kurzlinks auflösen, Titel/Autor/Vorschaubild holen."""
     url = item["url"]
@@ -147,6 +168,9 @@ async def enrich(session: aiohttp.ClientSession, store: Store, item: dict) -> No
         except Exception as e:  # noqa: BLE001
             log.warning("oEmbed fehlgeschlagen %s: %s", target, e)
 
+    if item["platform"] == "tiktok" and not (item.get("title") and item.get("thumb_src")):
+        await tiktok_details(session, item, target)
+
     if page:
         item["title"] = item.get("title") or meta_tag(page, "og:title") or meta_tag(page, "twitter:title")
         item["description"] = meta_tag(page, "og:description")[:400]
@@ -170,6 +194,86 @@ async def enrich(session: aiohttp.ClientSession, store: Store, item: dict) -> No
     if item.get("title", "").startswith("TikTok - Make Your Day"):
         item["title"] = ""
     item["status"] = "ok" if item.get("title") or item.get("thumb") else "unbekannt"
+    store.save()
+    if item["platform"] == "tiktok":
+        await fetch_comments(session, store, item)
+
+
+TT_API = "https://www.tiktok.com/api/comment/list/"
+TT_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                  "(KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+    "Referer": "https://www.tiktok.com/",
+}
+MAX_COMMENTS = 1000
+MAX_REPLIES = 100
+
+
+def _comment(c: dict) -> dict:
+    user = c.get("user") or {}
+    return {
+        "user": user.get("nickname") or user.get("unique_id") or "?",
+        "handle": user.get("unique_id", ""),
+        "text": c.get("text", ""),
+        "likes": c.get("digg_count", 0),
+        "time": c.get("create_time", 0),
+        "reply_total": c.get("reply_comment_total", 0),
+        "replies": [],
+    }
+
+
+async def _tt_page(session: aiohttp.ClientSession, url: str, params: dict) -> dict:
+    async with session.get(url, params=params, headers=TT_HEADERS,
+                           timeout=aiohttp.ClientTimeout(total=20)) as r:
+        return await r.json(content_type=None)
+
+
+async def fetch_comments(session: aiohttp.ClientSession, store: Store, item: dict) -> None:
+    """Liest alle Kommentare (mit Antworten) eines TikTok-Videos und speichert sie lokal."""
+    m = re.search(r"/(?:video|photo)/(\d+)", item.get("final_url") or item["url"])
+    if not m:
+        return
+    video_id = m.group(1)
+    item["comments_status"] = "lädt"
+    store.save()
+    comments: list[dict] = []
+    total = 0
+    try:
+        cursor = 0
+        while len(comments) < MAX_COMMENTS:
+            data = await _tt_page(session, TT_API, {"aid": "1988", "aweme_id": video_id,
+                                                    "count": "50", "cursor": str(cursor)})
+            total = data.get("total") or total
+            batch = data.get("comments") or []
+            comments += [_comment(c) | {"cid": c.get("cid")} for c in batch]
+            if not data.get("has_more") or not batch:
+                break
+            cursor = data.get("cursor") or cursor + len(batch)
+            await asyncio.sleep(0.3)
+
+        for c in comments:
+            if not c["reply_total"]:
+                continue
+            cursor = 0
+            while len(c["replies"]) < MAX_REPLIES:
+                data = await _tt_page(session, TT_API + "reply/", {
+                    "aid": "1988", "item_id": video_id, "comment_id": c["cid"],
+                    "count": "50", "cursor": str(cursor)})
+                batch = data.get("comments") or []
+                c["replies"] += [_comment(r) for r in batch]
+                if not data.get("has_more") or not batch:
+                    break
+                cursor = data.get("cursor") or cursor + len(batch)
+                await asyncio.sleep(0.3)
+
+        (COMMENTS_DIR / f"{item['id']}.json").write_text(json.dumps(comments, ensure_ascii=False))
+        item["comment_count"] = total or len(comments)
+        item["comments_status"] = "ok"
+        item["comments_time"] = time.time()
+        log.info("%d Kommentare geladen für %s", len(comments), item["url"])
+    except Exception as e:  # noqa: BLE001
+        item["comments_status"] = "fehler"
+        log.warning("Kommentare fehlgeschlagen für %s: %s", item["url"], e)
     store.save()
 
 
@@ -363,8 +467,16 @@ class App:
             raise web.HTTPNotFound()
         self.store.items.remove(item)
         (THUMB_DIR / f"{item['id']}.img").unlink(missing_ok=True)
+        (COMMENTS_DIR / f"{item['id']}.json").unlink(missing_ok=True)
         self.store.save()
         return web.json_response({"ok": True})
+
+    async def comments(self, request: web.Request) -> web.Response:
+        item_id = request.match_info["id"]
+        path = COMMENTS_DIR / f"{item_id}.json"
+        if not re.fullmatch(r"[0-9a-f]{12}", item_id) or not path.exists():
+            return web.json_response([])
+        return web.Response(text=path.read_text(), content_type="application/json")
 
     async def refresh_item(self, request: web.Request) -> web.Response:
         item = self.store.get(request.match_info["id"])
@@ -385,6 +497,17 @@ class App:
         self.session = aiohttp.ClientSession()
         if SUPERVISOR_TOKEN:
             asyncio.create_task(self.ensure_sidebar())
+        asyncio.create_task(self.backfill_comments())
+
+    async def backfill_comments(self) -> None:
+        """Holt Kommentare für ältere TikToks nach, die noch keine haben."""
+        for item in list(self.store.items):
+            if item["platform"] != "tiktok":
+                continue
+            if not item.get("title") or not item.get("thumb"):
+                await enrich(self.session, self.store, item)  # holt die Kommentare gleich mit
+            elif item.get("comments_status") != "ok":
+                await fetch_comments(self.session, self.store, item)
         app["listener"] = asyncio.create_task(self.ha_listener())
 
     async def stop(self, app: web.Application) -> None:
@@ -402,6 +525,7 @@ class App:
         app.router.add_delete("/api/items/{id}", self.delete_item)
         app.router.add_post("/api/items/{id}/refresh", self.refresh_item)
         app.router.add_get("/api/thumb/{id}", self.thumb)
+        app.router.add_get("/api/items/{id}/comments", self.comments)
         return app
 
 
