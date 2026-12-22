@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.14.11
+- Nennt ein Kommentar einen Titel, den Claude nicht kennt (z. B. „Robots“), schlägt FindThat ihn vor der Bild-Runde bei TMDB nach und gibt Claude die Handlung mit. Passt sie zum Clip, wird der Titel genommen, statt ihn als „zu allgemein“ zu verwerfen.
+
 ## 0.14.10
 - Das Dashboard „Filme“ (Merkliste, Gesehen, Folgen) erscheint jetzt wirklich in der Seitenleiste. Die Anmeldung bei Home Assistant schlug bisher fehl, weil das Token leer war.
 

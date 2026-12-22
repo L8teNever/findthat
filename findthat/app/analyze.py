@@ -38,6 +38,9 @@ HINTS = """- In den Kommentaren steht oft die Antwort, z. B. als Antwort auf "Fi
 - "is_anime" nur, wenn es wirklich japanische Animation ist (Zeichentrickbild), nicht bei Realfilm.
 - Ist der Clip gar kein Ausschnitt aus Film, Serie oder Anime (Gaming, Vlog, Meme ohne Bezug), sag das.
 - Weißt du den Titel nicht, setze "title" auf null – nie "unbekannt", "unknown" oder Ähnliches.
+- Schreib JEDEN Titel, den Kommentare (v. a. Antworten auf "wie heißt der Film?") oder Hashtags nennen, in
+  "candidates" – auch wenn er nur ein Wort ist (z. B. "Robots") oder du ihn nicht kennst. Kurze Titel sind
+  oft echte Filme. FindThat schlägt sie in der Filmdatenbank nach.
 
 Beschreibung: {title}
 Autor: @{author}
@@ -53,6 +56,7 @@ JSON_SPEC = """{{"is_media": true/false, "is_anime": true/false, "title": "deuts
 "original_title": "Originaltitel (bei Anime Romaji)", "alt_titles": ["englischer Titel", "weitere Namen"],
 "year": 2014, "type": "movie" oder "tv", "season": null, "episode": null,
 "confidence": "hoch"/"mittel"/"niedrig", "frames_match": {fm}, "need_images": {ni},
+"candidates": ["Titel aus Kommentaren/Hashtags"],
 "reason": "1-2 Sätze auf Deutsch, woher du es weißt"}}"""
 
 # Runde 1: nur Text (geht schnell, das Video lädt nebenher)
@@ -75,7 +79,7 @@ Collage aus {n} Standbildern (collage.jpg im aktuellen Ordner, Reihenfolge links
 Aufgabe: Finde heraus, aus welchem Film, welcher Serie oder welchem Anime der Clip stammt.
 - Öffne collage.jpg EINMAL mit dem Read-Tool und prüfe, ob die Bilder zum Kandidaten passen
   (Schauspieler, Szene, Bildstil, eingeblendeter Text, Logos, Abspann). Anime erkennst du am Zeichenstil.
-""" + HINTS + """{first}
+""" + HINTS + """{first}{cands}
 Antworte am Ende NUR mit diesem JSON, ohne weiteren Text:
 """ + JSON_SPEC.replace("{fm}", "true/false/null").replace("{ni}", "false")
 
@@ -200,7 +204,7 @@ async def extract_frames(item: dict) -> list[Path]:
 
 
 async def ask_claude(item: dict, workdir: Path, model: str, subs: str, first: dict | None = None,
-                     with_images: bool = True) -> dict:
+                     with_images: bool = True, cands: str = "") -> dict:
     fields = dict(title=item.get("title") or "-", author=item.get("author") or "-",
                   comments=comments_text(item["id"]), subs=subs or "(keine Untertitel)")
     if with_images:
@@ -210,7 +214,7 @@ async def ask_claude(item: dict, workdir: Path, model: str, subs: str, first: di
                     f"(Sicherheit {first.get('confidence') or '?'}). Prüfe das an der Collage, übernimm es nicht blind.\n")
         if not (workdir / "collage.jpg").exists():  # Collage fehlgeschlagen: Einzelbilder
             hint += "\nHinweis: Statt collage.jpg gibt es nur die Einzelbilder frame1.jpg bis frame6.jpg.\n"
-        prompt = PROMPT_IMAGES.format(n=FRAME_COUNT, first=hint, **fields)
+        prompt = PROMPT_IMAGES.format(n=FRAME_COUNT, first=hint, cands=cands, **fields)
         args = ["--tools", "Read", "--allowedTools", "Read", "--max-turns", "12"]
     else:
         prompt = PROMPT_TEXT.format(**fields)
@@ -286,6 +290,53 @@ def clean_guess(guess: dict) -> dict:
 SLIM_ARGS = ["--strict-mcp-config", "--disable-slash-commands", "--setting-sources", "",
              "--system-prompt", "Du erkennst Filme, Serien und Anime aus TikToks und anderen Kurzvideos. "
              "Folge genau der Anweisung im Text und antworte am Ende nur mit dem verlangten JSON."]
+
+
+async def candidate_info(session: aiohttp.ClientSession, guess: dict, key: str) -> str:
+    """Titel aus Kommentaren bei TMDB nachschlagen und Claude die Handlung mitgeben.
+    Sonst verwirft Claude z. B. "Robots" (2023) als zu allgemein, weil es den Film nicht kennt."""
+    if not key:
+        return ""
+    names = [guess.get("title")] + list(guess.get("candidates") or []) + list(guess.get("alt_titles") or [])
+    seen, queries = set(), []
+    for n in names:
+        if isinstance(n, str) and n.strip() and not is_placeholder(n) and n.strip().lower() not in seen:
+            seen.add(n.strip().lower())
+            queries.append(n.strip())
+    if not queries:
+        return ""
+    headers, auth = _tmdb_req(key)
+
+    async def one(q: str) -> list[dict]:
+        try:
+            async with session.get(f"{TMDB}/search/multi", headers=headers,
+                                   params={**auth, "query": q, "language": "de-DE", "include_adult": "false"},
+                                   timeout=aiohttp.ClientTimeout(total=8)) as r:
+                data = await r.json() if r.status == 200 else {}
+        except Exception as e:  # noqa: BLE001
+            log.info("Kandidat %r nicht nachschlagbar: %s", q, e)
+            return []
+        return [x for x in data.get("results") or [] if x.get("media_type") in ("movie", "tv")][:3]
+
+    lines, done = [], set()
+    for q, results in zip(queries[:4], await asyncio.gather(*(one(q) for q in queries[:4]))):
+        for x in results:
+            if x["id"] in done:
+                continue
+            done.add(x["id"])
+            date = x.get("release_date") or x.get("first_air_date") or ""
+            name = x.get("title") or x.get("name") or ""
+            orig = x.get("original_title") or x.get("original_name") or ""
+            plot = (x.get("overview") or "").replace("\n", " ")[:350] or "(keine Beschreibung)"
+            kind = "Film" if x["media_type"] == "movie" else "Serie"
+            lines.append(f"- \"{name}\"" + (f" / \"{orig}\"" if orig and orig != name else "")
+                         + f" ({kind}, {date[:4] or '?'}): {plot}")
+    if not lines:
+        return ""
+    return ("\nTreffer aus der Filmdatenbank TMDB für die Titel, die in den Kommentaren genannt wurden:\n"
+            + "\n".join(lines) + "\nPasst die Handlung eines Treffers zu Untertiteln, eingeblendetem Text oder "
+            "den Bildern (Namen, Thema, Schauspieler), dann ist das die Antwort – auch wenn du den Film nicht kennst. "
+            "Nimm dann genau diesen Titel und dieses Jahr.\n")
 
 
 def text_is_enough(guess: dict) -> bool:
@@ -792,8 +843,9 @@ async def analyze(session: aiohttp.ClientSession, item: dict, options: dict, sav
             mark[0] = time.monotonic()
             item["frames"] = len(frames)
             if frames:
+                cands = await candidate_info(session, guess, (options.get("tmdb_api_key") or "").strip())
                 step("läuft", "Claude schaut sich die Bilder an …")
-                guess = await ask_claude(item, FRAMES_DIR / item["id"], model, subs, first=guess)
+                guess = await ask_claude(item, FRAMES_DIR / item["id"], model, subs, first=guess, cands=cands)
                 lap("claude_bilder")
                 guess["mode"] = "bilder"
             else:
