@@ -533,6 +533,8 @@ function tileView(i) {
   if ((a === "ok" || a === "nicht_gefunden") && g.title)
     return { img: thumbUrl(i), kick: kind(g.type, g.is_anime) + (g.year ? " · " + g.year : ""), title: esc(g.title) + (a === "nicht_gefunden" ? " <small>?</small>" : ""), cat: g.is_anime ? "anime" : g.type === "tv" ? "tv" : "movie" };
   if (!video) return { img: thumbUrl(i), kick: p.name, kickDim: true, title: esc(i.title || i.url), cat: "other" };
+  if ((a === "kein_film" || a === "nicht_gefunden") && originLabel(g))
+    return { img: thumbUrl(i), kick: originLabel(g), title: esc(g.origin_name || (g.origin === "ki" ? "Kein echter Film" : originLabel(g))), dim: true, cat: "other" };
   const why = { kein_film: "Kein Film erkannt", nicht_gefunden: "Titel nicht erkannt", kein_login: "Claude nicht angemeldet", fehler: "Erkennung fehlgeschlagen" }[a] || "Noch nicht erkannt";
   return { img: thumbUrl(i), kick: p.name, kickDim: true, title: why, dim: true, cat: "other" };
 }
@@ -856,6 +858,16 @@ function provHtml(m, onlyFirst = false) {
 
 
 // ---------- Film-Erkennung ----------
+// Was der Clip wirklich ist (KI, YouTube-Projekt, Fan-Projekt)
+const originLabel = g => ({ ki: "KI-generiert", youtube: "YouTube-Projekt", fan: "Fan-Projekt" })[g.origin] || "";
+const originHead = g => g.origin === "ki" ? "KI-generiert, kein echter Film"
+  : g.origin === "youtube" ? `YouTube-Projekt${g.origin_name ? `: ${esc(g.origin_name)}` : ""}`
+  : g.origin === "fan" ? `Fan-Projekt${g.origin_name ? `: ${esc(g.origin_name)}` : ""}` : "";
+const originLink = g => g.origin === "youtube" && (g.origin_name || g.title)
+  ? `<a class="pill" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent([g.origin_name, g.title].filter(Boolean).join(" "))}">${svg("open")}Auf YouTube suchen</a>` : "";
+// Hinweis über einem echten Treffer, wenn der Clip selbst KI ist (z. B. Fake-Trailer)
+const originNote = g => g.origin === "ki" ? `<div class="msg" style="margin:0 0 12px"><b>Achtung: Der Clip ist KI-generiert.</b><br>
+  <span class="facts">Er stammt nicht aus dem echten Titel, der Treffer zeigt nur, worauf er sich bezieht.</span></div>` : "";
 const kind = (type, anime) => anime ? (type === "tv" ? "Anime-Serie" : "Anime-Film") : (type === "tv" ? "Serie" : "Film");
 let status = { claude_login: true, tmdb: true, terminal: true };
 const BUSY = ["wartet", "läuft"];
@@ -923,19 +935,22 @@ function filmHtml(i) {
   if (a === "kein_login") return `<div class="film"><div class="msg">${loginMsg}</div></div>`;
   if (a === "fehler") return `<div class="film"><div class="msg"><b>Erkennung hat nicht geklappt.</b><br>
       <span class="facts">${esc(i.analysis_step)}</span><div class="actions">${retryBtn}</div></div></div>`;
+  if ((a === "kein_film" || (a === "nicht_gefunden" && !g.title)) && g.origin) return `<div class="film"><div class="msg"><b>${originHead(g)}</b><br>
+      <span class="facts">${esc(g.reason || "")}</span><div class="actions">${originLink(g)}${retryBtn}</div></div></div>`;
   if (a === "kein_film") return `<div class="film"><div class="msg"><b>Kein Film, keine Serie und kein Anime.</b><br>
       <span class="facts">Warum, steht unter ⋮ oben rechts.</span></div></div>`;
   if (a === "nicht_gefunden" && !g.title) return `<div class="film"><div class="msg"><b>Titel nicht erkannt.</b><br>
       <span class="facts">${esc(g.reason || "Claude konnte keinen sicheren Titel finden.")}</span><div class="actions">${retryBtn}</div></div></div>`;
 
   if (!m) return `<div class="fhero"><div class="in"><div class="main">
-      <div class="kicker">${a === "nicht_gefunden" ? "Nicht bei TMDB gefunden" : "Erkannt"}</div>
+      <div class="kicker">${originLabel(g) || (a === "nicht_gefunden" ? "Nicht bei TMDB gefunden" : "Erkannt")}</div>
       <h2>${esc(g.title || "?")} ${g.year ? `<span>(${g.year})</span>` : ""}</h2>
+      ${g.origin ? `<div class="facts">${originHead(g)}${g.reason ? ` · ${esc(g.reason)}` : ""}</div><div class="actions" style="margin-top:8px">${originLink(g)}</div>` : ""}
       <div class="facts">${kind(g.type, g.is_anime)}${g.season ? ` · Staffel ${g.season}` : ""}${g.episode ? `, Folge ${g.episode}` : ""}</div>
       ${!status.tmdb ? `<div class="facts" style="margin-top:8px">Trag in den Add-on-Optionen einen TMDB-Schlüssel ein, dann gibt es Cover und Streaming-Infos.</div>` : ""}
     </div></div></div>`;
 
-  return `<div class="flay">
+  return `${originNote(g)}<div class="flay">
     <aside class="fside">
       ${m.poster ? `<img class="bigposter" src="${esc(m.poster)}" alt="" onerror="this.remove()">` : ""}
       ${srcHtml(i, "side")}
@@ -1003,16 +1018,19 @@ function freshHtml(i) {
   if (a === "kein_login") return `<div class="sh-res"><div class="msg">${loginMsg}</div><div class="sh-acts">${close}</div></div>`;
   if (a === "fehler") return `<div class="sh-res"><div class="msg"><b>Erkennung hat nicht geklappt.</b><br>
     <span class="facts">${esc(i.analysis_step)}</span></div><div class="sh-acts">${close}${retryBtn}</div></div>`;
+  if ((a === "kein_film" || (a === "nicht_gefunden" && !g.title)) && g.origin) return `<div class="sh-res"><div class="kicker">Gespeichert</div>
+    <h2 style="font-size:20px">${originHead(g)}</h2>
+    <div class="facts">${esc(g.reason || "")}</div><div class="sh-acts">${close}${originLink(g)}${details}</div></div>`;
   if (a === "kein_film") return `<div class="sh-res"><div class="kicker">Gespeichert</div>
     <h2 style="font-size:20px">Kein Film, keine Serie und kein Anime</h2>
     <div class="facts">${esc(g.reason || "")}</div><div class="sh-acts">${close}${details}</div></div>`;
   if (a === "nicht_gefunden" && !g.title) return `<div class="sh-res"><div class="kicker">Gespeichert</div>
     <h2 style="font-size:20px">Titel nicht erkannt</h2>
     <div class="facts">${esc(g.reason || "")}</div><div class="sh-acts">${close}${details}</div></div>`;
-  if (!m) return `<div class="sh-res"><div class="kicker">${a === "nicht_gefunden" ? "Vermutlich" : "Erkannt"}</div>
+  if (!m) return `<div class="sh-res"><div class="kicker">${originLabel(g) || (a === "nicht_gefunden" ? "Vermutlich" : "Erkannt")}</div>
     <h2>${esc(g.title || "?")} ${g.year ? `<span>(${g.year})</span>` : ""}</h2>
     <div class="facts">${kind(g.type, g.is_anime)}</div><div class="sh-acts">${close}${details}</div></div>`;
-  return `<div class="sh-res">
+  return `<div class="sh-res">${originNote(g)}
     <div class="head">
       ${m.poster ? `<img class="poster" src="${esc(m.poster)}" alt="" onerror="this.remove()">` : ""}
       <div style="min-width:0"><div class="kicker">Gefunden</div><h2>${esc(m.title)}</h2><div class="facts">${esc(factsOf(m))}</div></div>
@@ -1031,6 +1049,7 @@ function moreHtml(i) {
     ${g.season ? ` · Staffel ${g.season}` : ""}${g.episode ? `, Folge ${g.episode}` : ""}
     ${g.original_title && g.original_title !== g.title ? `<br><span class="facts">Original: ${esc(g.original_title)}</span>` : ""}
     ${g.alt_titles?.length ? `<br><span class="facts">Auch: ${esc(g.alt_titles.join(", "))}</span>` : ""}</div>`);
+  if (g.origin) secs.push(`<div class="more-sec"><h4>Was ist der Clip?</h4>${originHead(g)}</div>`);
   if (g.reason) secs.push(`<div class="more-sec"><h4>Warum das?</h4>${esc(g.reason)}
     <div class="facts" style="margin-top:6px">${[g.confidence && `Sicherheit: ${esc(g.confidence)}`,
       g.mode === "text" ? "Nur aus Kommentaren und Untertiteln" : g.mode === "bilder" ? "Mit Bildern geprüft" : "",

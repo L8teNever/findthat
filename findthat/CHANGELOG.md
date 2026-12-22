@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.14.13
+- Claude sagt jetzt auch, was ein Clip wirklich ist: KI-generiert, YouTube-Projekt oder Fan-Projekt (z. B. wenn Kommentare „AI“ oder einen Kanal nennen). Statt „Kein Film“ steht dann z. B. „YouTube-Projekt: Kanalname“ mit Link zur YouTube-Suche. KI-Fake-Trailer zu echten Filmen bekommen einen Warnhinweis über dem Treffer.
+
 ## 0.14.12
 - Kandidaten aus Kommentaren: Gleichnamige TMDB-Treffer kommen zuerst dazu („Robots“ 2023 stand erst auf Platz 4 hinter „Love, Death & Robots“).
 

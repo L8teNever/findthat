@@ -37,6 +37,14 @@ HINTS = """- In den Kommentaren steht oft die Antwort, z. B. als Antwort auf "Fi
   nicht kennst (Kurzserien, Drama-Apps, neue Serien). Ersetze ihn nie durch einen anderen, bekannteren Titel.
 - "is_anime" nur, wenn es wirklich japanische Animation ist (Zeichentrickbild), nicht bei Realfilm.
 - Ist der Clip gar kein Ausschnitt aus Film, Serie oder Anime (Gaming, Vlog, Meme ohne Bezug), sag das.
+- "origin" sagt, was der Clip WIRKLICH ist:
+  "ki" = KI-generiert (Kommentare sagen "AI", "KI", "Sora", "Veo", "AI slop", "fake trailer" o. Ä., oder die
+  Bilder sehen klar nach KI aus). Auch bei KI-Fake-Trailern zu echten Filmen – dann is_media true mit dem
+  echten Titel UND origin "ki".
+  "youtube" = YouTube-/Internet-Projekt, Kurzfilm, Sketch oder Webserie eines Creators, kein Kino-/TV-/Streaming-
+  Titel (Kommentare nennen z. B. einen Kanal). is_media true, wenn es ein fiktionales Werk ist.
+  "fan" = Fanfilm, Fan-Edit oder Fan-Animation.
+  Sonst null. In "origin_name" kommt der Name des Kanals, Creators oder Projekts, wenn bekannt, sonst null.
 - Weißt du den Titel nicht, setze "title" auf null – nie "unbekannt", "unknown" oder Ähnliches.
 - Schreib JEDEN Titel, den Kommentare (v. a. Antworten auf "wie heißt der Film?") oder Hashtags nennen, in
   "candidates" – auch wenn er nur ein Wort ist (z. B. "Robots") oder du ihn nicht kennst. Kurze Titel sind
@@ -57,6 +65,7 @@ JSON_SPEC = """{{"is_media": true/false, "is_anime": true/false, "title": "deuts
 "year": 2014, "type": "movie" oder "tv", "season": null, "episode": null,
 "confidence": "hoch"/"mittel"/"niedrig", "frames_match": {fm}, "need_images": {ni},
 "candidates": ["Titel aus Kommentaren/Hashtags"],
+"origin": null oder "ki"/"youtube"/"fan", "origin_name": "Kanal oder Projekt" oder null,
 "reason": "1-2 Sätze auf Deutsch, woher du es weißt"}}"""
 
 # Runde 1: nur Text (geht schnell, das Video lädt nebenher)
@@ -343,8 +352,10 @@ async def candidate_info(session: aiohttp.ClientSession, guess: dict, key: str) 
 
 
 def text_is_enough(guess: dict) -> bool:
-    return bool(guess.get("is_media") and guess.get("title") and not guess.get("need_images")
-                and guess.get("confidence") == "hoch")
+    if guess.get("need_images") or guess.get("confidence") != "hoch":
+        return False
+    # sicher KI oder YouTube-Projekt ohne Titel: Bilder bringen nichts mehr
+    return bool((guess.get("is_media") and guess.get("title")) or guess.get("origin") in ("ki", "youtube"))
 
 
 # ---------- AniList: Anime-Datenbank (kostenlos, ohne Schlüssel) ----------
