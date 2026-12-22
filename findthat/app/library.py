@@ -203,7 +203,9 @@ class LibraryRoutes:
             url = f"/local/findthat/filme-card.js?v={version}"
             async with self.srv.session.ws_connect("ws://supervisor/core/websocket", heartbeat=30) as ws:
                 await ws.receive_json()
-                await ws.send_json({"type": "auth", "access_token": os.environ.get("SUPERVISOR_TOKEN", "")})
+                # Token wie im Rest von FindThat (os.environ ist unter s6 leer -> „Invalid access“)
+                token = self.srv._auth()["Authorization"].removeprefix("Bearer ")
+                await ws.send_json({"type": "auth", "access_token": token})
                 auth = await ws.receive_json()
                 if auth.get("type") != "auth_ok":
                     log.warning("Filme-Seitenleiste: Anmeldung bei Home Assistant fehlgeschlagen: %s", auth)

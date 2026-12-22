@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.14.10
+- Das Dashboard „Filme“ (Merkliste, Gesehen, Folgen) erscheint jetzt wirklich in der Seitenleiste. Die Anmeldung bei Home Assistant schlug bisher fehl, weil das Token leer war.
+
 ## 0.14.9
 - Erkennung etwa doppelt so schnell: Claude wartete bei jedem Aufruf 3 s auf eine Eingabe, die nie kam, und bekam jedes Mal die komplette Claude-Code-Anleitung (~14.000 Tokens) mit. Jetzt gibt es nur noch eine kurze Anweisung, ohne Wartezeit.
 - Serien von vor 0.14.4 bekommen ihre Staffeln einmal von TMDB nachgeladen, damit du auch dort Folgen abhaken kannst.
