@@ -990,12 +990,13 @@ function embedInHa() {
   const hasHeader = () => { try { return !!root?.querySelector?.(".header"); } catch (e) { return false; } };
   try {
     root = window.frameElement?.getRootNode();
-    if (root && root.host && !root.getElementById?.("findthat-float")) {
-      const st = document.createElement("style");
-      st.id = "findthat-float";
+    if (root && root.host) {
+      // Immer neu schreiben: eine ältere FindThat-Version kann hier schon einen anderen Stand hinterlassen haben
+      let st = root.getElementById?.("findthat-float");
+      if (!st) { st = document.createElement("style"); st.id = "findthat-float"; root.appendChild(st); }
       st.textContent = `.header { display: none !important; }
-        .header + iframe { height: 100% !important; padding-top: 0 !important; }`;
-      root.appendChild(st);
+        .header + iframe, iframe.handle-safe-area { height: 100% !important; padding-top: 0 !important; }`;
+      window.frameElement.style.setProperty("height", "100%", "important");
     }
     // Ältere HA-Versionen ohne properties-Nachricht: Menü-Knopf trotzdem zeigen
     if (hasHeader()) document.body.classList.add("ha-narrow");

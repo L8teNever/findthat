@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.11.5
+- Am Handy war die Seite unten um die Höhe der ausgeblendeten HA-Kopfzeile abgeschnitten. Behoben.
+
 ## 0.11.4
 - Haken vor deinen Anbietern in der Übersicht entfernt, der grüne Rahmen reicht.
 - WOW Fiction, WOW Serien usw. werden mit WOW zusammengefasst.
