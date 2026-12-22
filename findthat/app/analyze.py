@@ -219,6 +219,91 @@ async def tmdb_lookup(session: aiohttp.ClientSession, guess: dict, key: str, reg
     }
 
 
+# ---------- JustWatch: direkte Links zu den Anbietern + echte Logos ----------
+JW_API = "https://apis.justwatch.com/graphql"
+JW_IMG = "https://images.justwatch.com"
+JW_QUERY = """query S($country: Country!, $language: Language!, $first: Int!, $filter: TitleFilter) {
+ popularTitles(country: $country, first: $first, filter: $filter) { edges { node { objectType
+   content(country: $country, language: $language) { title externalIds { tmdbId } }
+   offers(country: $country, platform: WEB) { monetizationType standardWebURL
+     package { clearName technicalName icon } } } } } }"""
+# Läden für DVDs/Bücher sind kein Streaming
+_PHYSICAL_RE = re.compile(r"dvd|blu-?ray|buecher|bücher|thalia|jpc|hugendubel|zoxs|weltbild|media ?markt|saturn", re.I)
+JW_TYPES = {"FLATRATE": "flatrate", "FREE": "free", "ADS": "free", "RENT": "rent", "BUY": "buy"}
+# Kanäle und Werbe-Tarife zählen zum Hauptanbieter (Netflix mit Werbung = Netflix)
+_CHANNEL_RE = re.compile(r"\s+(amazon channel|apple tv channel|apple tv plus amazon channel|"
+                         r"(standard |basic )?with ads|mit werbung)$", re.I)
+
+
+def provider_base(name: str) -> str:
+    base = name.strip()
+    for _ in range(3):
+        new = _CHANNEL_RE.sub("", base).strip()
+        if new == base:
+            break
+        base = new
+    return base or name
+
+
+def provider_key(name: str) -> str:
+    key = re.sub(r"[^a-z0-9]", "", provider_base(name).lower().replace("+", "plus"))
+    return {"rtlplusmax": "rtlplus", "rtlpluspremium": "rtlplus"}.get(key, key)
+
+
+async def jw_offers(session: aiohttp.ClientSession, media: dict, region: str = "DE") -> dict | None:
+    """Sucht den Titel bei JustWatch (über die TMDB-ID) und liefert Angebote mit Direktlink."""
+    tmdb_id, want = str(media.get("tmdb_id") or ""), ("SHOW" if media.get("type") == "tv" else "MOVIE")
+    for query in dict.fromkeys(q for q in (media.get("title"), media.get("original_title")) if q):
+        body = {"query": JW_QUERY, "variables": {"country": region.upper(), "language": "de", "first": 8,
+                                                  "filter": {"searchQuery": query}}}
+        async with session.post(JW_API, json=body, headers={"User-Agent": "Mozilla/5.0"},
+                                timeout=aiohttp.ClientTimeout(total=20)) as r:
+            data = await r.json(content_type=None)
+        nodes = [e["node"] for e in ((data.get("data") or {}).get("popularTitles") or {}).get("edges") or []]
+        node = next((n for n in nodes if n.get("objectType") == want
+                     and str(((n.get("content") or {}).get("externalIds") or {}).get("tmdbId")) == tmdb_id), None)
+        if not node:
+            continue
+        out: dict[str, list] = {"flatrate": [], "free": [], "rent": [], "buy": []}
+        for o in node.get("offers") or []:
+            kind = JW_TYPES.get(o.get("monetizationType"))
+            pkg = o.get("package") or {}
+            if not kind or not pkg.get("clearName"):
+                continue
+            name = pkg["clearName"]
+            if _PHYSICAL_RE.search(name):
+                continue
+            base = provider_base(name)
+            channel = base != name
+            lst = out[kind]
+            old = next((x for x in lst if x["key"] == provider_key(name)), None)
+            if old and (channel or not old["channel"]):
+                continue  # Hauptanbieter schon drin
+            entry = {"key": provider_key(name), "name": base, "channel": channel, "url": o.get("standardWebURL") or "",
+                     "logo": JW_IMG + pkg["icon"].replace("{profile}", "s100").replace("{format}", "webp")
+                     if pkg.get("icon") else ""}
+            if old:
+                lst[lst.index(old)] = entry
+            else:
+                lst.append(entry)
+        return out
+    return None
+
+
+async def refresh_offers(session: aiohttp.ClientSession, item: dict, region: str = "DE") -> None:
+    m = item.get("media")
+    if not m:
+        return
+    try:
+        offers = await jw_offers(session, m, region)
+    except Exception as e:  # noqa: BLE001
+        log.warning("JustWatch nicht erreichbar für %s: %s", m.get("title"), e)
+        offers = None
+    if offers is not None:
+        m["offers"] = offers
+    m["offers_time"] = time.time()
+
+
 async def analyze(session: aiohttp.ClientSession, item: dict, options: dict, save) -> None:
     """Komplette Erkennung für ein Item; schreibt Status/Ergebnis direkt ins Item."""
     t0 = time.monotonic()
@@ -264,6 +349,10 @@ async def analyze(session: aiohttp.ClientSession, item: dict, options: dict, sav
         step("läuft", "Suche bei TMDB …")
         item["media"] = await tmdb_lookup(session, guess, key, options.get("tmdb_region") or "DE")
         lap("tmdb")
+        if item["media"]:
+            step("läuft", "Suche, wo es läuft …")
+            await refresh_offers(session, item, options.get("tmdb_region") or "DE")
+            lap("justwatch")
         step("ok" if item["media"] else "nicht_gefunden")
         log.info("Erkannt: %s -> %s", item["url"], guess.get("title"))
     except PermissionError as e:

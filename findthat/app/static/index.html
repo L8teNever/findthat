@@ -154,6 +154,20 @@
   .pv-ic.sm { font-size: 12px; } .pv-ic.xs { font-size: 10px; }
   .pv:active .pv-ic { transform: scale(.92); }
   .pv-n { font-size: 11px; color: var(--muted); text-align: center; line-height: 1.2; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pv-ic.logo { object-fit: cover; background: #000; padding: 0; }
+  .pv.own .pv-ic { outline: 3px solid #4caf50; outline-offset: 2px; }
+  .pv.own .pv-n { color: #4caf50; font-weight: 600; }
+  .pv-lbl.own { color: #4caf50; }
+  .tile .mini { align-items: center; }
+  .tile .mini .mi { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; background: var(--pc); color: var(--pt, #fff); font-size: 9px; font-weight: 800; object-fit: cover; }
+  .tile .mini .mi.own { outline: 2px solid #4caf50; outline-offset: 1px; }
+  .tile .mini .own-t { color: #4caf50; display: grid; } .tile .mini .own-t svg { width: 18px; height: 18px; }
+  .svc { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 14px 8px; margin-top: 14px; }
+  .svc button { border: 0; background: none; color: var(--text); font: inherit; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; padding: 0; position: relative; }
+  .svc img { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; opacity: .45; filter: grayscale(.8); transition: .15s; }
+  .svc span { font-size: 11px; color: var(--muted); text-align: center; line-height: 1.2; }
+  .svc button.on img { opacity: 1; filter: none; outline: 3px solid #4caf50; outline-offset: 2px; }
+  .svc button.on span { color: #4caf50; font-weight: 600; }
   .pv-grp { margin-top: 14px; }
   .pv-grp:first-child { margin-top: 0; }
   .pv-lbl { font-size: 12px; color: var(--muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
@@ -225,8 +239,7 @@
   .tile .ttl { font-size: 18px; font-weight: 600; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
   .tile .ttl.dim { color: var(--muted); font-weight: 500; font-size: 16px; }
   .tile .ttl small { color: var(--muted); font-weight: 400; font-size: 15px; }
-  .tile .mini { display: flex; gap: 5px; margin-top: 4px; }
-  .tile .mini span { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; background: var(--pc); color: var(--pt, #fff); font-size: 9px; font-weight: 800; letter-spacing: -.02em; }
+  .tile .mini { display: flex; gap: 6px; margin-top: 5px; }
   .tile .who { font-size: 12px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tile .btns { flex-direction: column; justify-content: space-between; }
   .tile.open .btns { position: static; flex-direction: row; align-items: center; }
@@ -403,14 +416,16 @@ function tileView(i) {
 function tile(i) {
   const p = P(i.platform), v = tileView(i);
   const style = `--c:${p.color};--c-bg:${v.img ? `url('${esc(v.img)}')` : `color-mix(in srgb, ${p.color} 20%, transparent)`}`;
-  const prov = v.m ? (provGroups(v.m)[0]?.[1] || []).slice(0, 5) : [];
+  let g0 = v.m ? provGroups(v.m)[0] : null;
+  if (g0 && !["In deinen Abos", "Im Abo", "Gratis"].includes(g0[0])) g0 = null;
+  const prov = g0 ? g0[1].slice(0, 5) : [];
   const by = [i.user || i.device, when(i.time)].filter(Boolean).map(esc).join(" · ");
   return `<div class="tile ${i.done ? "done" : ""} ${openTile === i.id ? "open" : ""}" data-id="${i.id}">
     <div class="cover ${v.busy ? "busy" : ""}" data-act="detail" style="${style}">${v.img ? "" : svg(p.icon)}</div>
     <div class="info" data-act="detail">
       <div class="kick ${v.kickDim ? "dim" : ""}">${esc(v.kick)}</div>
       <div class="ttl ${v.dim ? "dim" : ""}">${v.title}</div>
-      ${prov.length ? `<div class="mini">${prov.map((pv) => `<span title="${esc(pv.label)}" style="--pc:${pv.color}${pv.text ? `;--pt:${pv.text}` : ""}${pv.glyph.length >= 4 ? ";font-size:7px" : ""}">${esc(pv.glyph)}</span>`).join("")}</div>` : ""}
+      ${prov.length ? `<div class="mini">${g0[2] ? `<b class="own-t">${svg("check")}</b>` : ""}${prov.map((pv) => pvIcon(pv, "mi" + (owns(pv) ? " own" : ""))).join("")}</div>` : ""}
       ${i.note ? `<div class="who note">${esc(i.note)}</div>` : ""}
       <div class="who">${by}</div>
     </div>
@@ -598,7 +613,8 @@ const PROVS = [
   [/paramount/i, "Paramount+", "#0064ff", "P+"],
   [/prime video|amazon prime/i, "Prime Video", "#1a98ff", "prime", (q) => `https://www.amazon.de/s?k=${q}&i=instant-video`],
   [/rtl/i, "RTL+", "#1b1b1b", "RTL+"],
-  [/^wow|\bsky\b/i, "WOW", "#5b2be0", "WOW"],
+  [/^wow/i, "WOW", "#5b2be0", "WOW"],
+  [/\bsky\b/i, "Sky", "#0072c9", "sky"],
   [/joyn/i, "Joyn", "#151515", "joyn"],
   [/magenta/i, "MagentaTV", "#e20074", "M"],
   [/\bard\b/i, "ARD", "#003480", "ARD"],
@@ -615,39 +631,77 @@ const PROVS = [
   [/google play/i, "Google Play", "#01875f", "▶", (q) => `https://play.google.com/store/search?q=${q}&c=movies`],
   [/youtube/i, "YouTube", "#ff0033", "▶", (q) => `https://www.youtube.com/results?search_query=${q}`],
 ];
+const JWI = (id, tech) => `https://images.justwatch.com/icon/${id}/s100/${tech}.webp`;
+// Auswahl für „Meine Streamingdienste“ (Namen wie bei JustWatch)
+const SERVICES = [
+  ["Netflix", JWI(207360008, "netflix")], ["Amazon Prime Video", JWI(322992749, "amazonprime")],
+  ["Disney Plus", JWI(313118777, "disneyplus")], ["WOW", JWI(305841946, "skyticket")], ["Sky Go", JWI(346742420, "skygo")],
+  ["Paramount Plus", JWI(242706661, "paramountplus")], ["RTL+", JWI(347709926, "rtlplus")], ["Joyn", JWI(134429559, "joynde")],
+  ["Joyn Plus", JWI(199382334, "joyndeplus")], ["Crunchyroll", JWI(324213205, "crunchyroll")], ["Apple TV", JWI(357333613, "appletvplus")],
+  ["MagentaTV", JWI(329381904, "entertaintv")], ["YouTube Premium", JWI(70189310, "youtubered")], ["DAZN", JWI(321592050, "dazn")],
+  ["Discovery+", JWI(241126382, "discoverypluseurope")], ["MUBI", JWI(164970114, "mubi")], ["ARD Mediathek", JWI(305906930, "daserstemediathek")],
+  ["ZDF", JWI(242965977, "zdf")], ["Arte", JWI(94568507, "arte")], ["Pluto TV", JWI(312204955, "plutotv")],
+];
+const ALIAS = { rtlplusmax: "rtlplus", rtlpluspremium: "rtlplus", appletvplus: "appletv", primevideo: "amazonprimevideo", disney: "disneyplus", sky: "skygo" };
+function provBase(name) {
+  let b = String(name || "").trim(), prev;
+  do { prev = b; b = b.replace(/\s+(amazon channel|apple tv channel|(standard |basic )?with ads|mit werbung)$/i, "").trim(); } while (b !== prev);
+  return b || name;
+}
+function provKey(name) {
+  const k = provBase(name).toLowerCase().replace(/\+/g, "plus").replace(/[^a-z0-9]/g, "");
+  return ALIAS[k] || k;
+}
+let myServices = new Set();
+const owns = (pv) => myServices.has(pv.key);
+
 function provInfo(name) {
   for (const [re, label, color, glyph, search, text] of PROVS)
-    if (re.test(name)) return { key: label, label, color, glyph, search, text };
-  const clean = name.replace(/\s+(amazon|apple tv)\s+channel$/i, "").replace(/\s+(standard |basic )?with ads$/i, "").trim();
+    if (re.test(name)) return { label, color, glyph, search, text };
+  const clean = provBase(name);
   let h = 0; for (const c of clean) h = (h * 31 + c.charCodeAt(0)) % 360;
   const glyph = clean.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
-  return { key: clean.toLowerCase(), label: clean, color: `hsl(${h} 55% 42%)`, glyph };
+  return { label: clean, color: `hsl(${h} 55% 42%)`, glyph };
 }
+// Angebote: bevorzugt JustWatch (Direktlink + Logo), sonst TMDB. Kanäle/Werbe-Tarife zählen zum Hauptanbieter.
 function provGroups(m) {
-  const seen = new Set();
-  return [["Im Abo", m.flatrate], ["Gratis", m.free], ["Leihen", m.rent], ["Kaufen", m.buy]].map(([lbl, list]) => {
+  const src = m.offers || { flatrate: m.flatrate, free: m.free, rent: m.rent, buy: m.buy };
+  const seen = new Set(), all = [];
+  for (const [kind, lbl] of [["flatrate", "Im Abo"], ["free", "Gratis"], ["rent", "Leihen"], ["buy", "Kaufen"]]) {
     const out = [];
-    for (const x of list || []) {
-      const pv = provInfo(x.name || "");
-      if (seen.has(pv.key)) continue;
-      seen.add(pv.key);
-      out.push(pv);
+    for (const x of src[kind] || []) {
+      if (/dvd|blu-?ray|buecher|bücher|thalia|jpc|hugendubel|zoxs/i.test(x.name || "")) continue;
+      const key = provKey(x.name), id = kind === "rent" || kind === "buy" ? "store:" + key : key;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const info = provInfo(x.name);
+      const short = { "Amazon Prime Video": "Prime Video", "Amazon Video": "Amazon", "Anime Digital Network": "ADN", "JustWatch TV Store": "JustWatch" };
+      out.push({ ...info, key, label: short[provBase(x.name)] || provBase(x.name), logo: x.logo || "", url: x.url || "", kind });
     }
-    return [lbl, out];
-  }).filter((g) => g[1].length);
+    all.push([lbl, out]);
+  }
+  // Was du im Abo hast, kommt als eigene Gruppe ganz nach oben
+  const mine = all.slice(0, 2).flatMap(([, l]) => l.filter(owns));
+  const rest = all.map(([lbl, l]) => [lbl, lbl === "Im Abo" || lbl === "Gratis" ? l.filter((pv) => !owns(pv)) : l]);
+  return [...(mine.length ? [["In deinen Abos", mine, true]] : []), ...rest].filter((g) => g[1].length);
+}
+function pvHref(pv, m) {
+  return pv.url || (pv.search ? pv.search(enc(m.title)) : m.watch_link);
+}
+function pvIcon(pv, cls = "pv-ic") {
+  if (pv.logo) return `<img class="${cls} logo" src="${esc(pv.logo)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=&quot;${cls}&quot; style=&quot;--pc:${pv.color}&quot;>${esc(pv.glyph)}</span>'">`;
+  const size = pv.glyph.length >= 4 ? "xs" : pv.glyph.length === 3 ? "sm" : "";
+  return `<span class="${cls} ${size}" style="--pc:${pv.color}${pv.text ? `;--pt:${pv.text}` : ""}">${esc(pv.glyph)}</span>`;
 }
 function pvTile(pv, m) {
-  const href = pv.search ? pv.search(enc(m.title)) : m.watch_link;
-  const size = pv.glyph.length >= 4 ? "xs" : pv.glyph.length === 3 ? "sm" : "";
-  return `<a class="pv" href="${esc(href)}" target="_blank" rel="noopener" title="${esc(pv.label)}">
-    <span class="pv-ic ${size}" style="--pc:${pv.color}${pv.text ? `;--pt:${pv.text}` : ""}">${esc(pv.glyph)}</span>
-    <span class="pv-n">${esc(pv.label)}</span></a>`;
+  return `<a class="pv ${owns(pv) ? "own" : ""}" href="${esc(pvHref(pv, m))}" target="_blank" rel="noopener" title="${esc(pv.label)}">
+    ${pvIcon(pv)}<span class="pv-n">${esc(pv.label)}</span></a>`;
 }
 function provHtml(m, onlyFirst = false) {
   let groups = provGroups(m);
   if (!groups.length) return `<div class="facts">Gerade bei keinem Anbieter in Deutschland.</div>`;
   if (onlyFirst) groups = groups.slice(0, 2);
-  return groups.map(([lbl, list]) => `<div class="pv-grp"><div class="pv-lbl">${lbl}</div>
+  return groups.map(([lbl, list, own]) => `<div class="pv-grp"><div class="pv-lbl ${own ? "own" : ""}">${lbl}</div>
     <div class="pvs">${list.map((pv) => pvTile(pv, m)).join("")}</div></div>`).join("");
 }
 
@@ -909,6 +963,10 @@ function settingsHtml() {
       <button class="pill ${status.claude_login ? "" : "pri"}" data-film="term">Terminal</button></div></div>
     <div class="fsec"><div class="set-row">${svg("key")}<div><b>TMDB</b><div class="facts ${status.tmdb ? "ok-c" : "bad-c"}">
       ${status.tmdb ? "Schlüssel eingetragen: Cover und Streaming-Infos aktiv" : "Kein Schlüssel: in den Add-on-Optionen <code>tmdb_api_key</code> eintragen"}</div></div></div></div>
+    <div class="fsec"><div class="set-row">${svg("film")}<div><b>Meine Streamingdienste</b><div class="facts">
+      Antippen, was du hast. Diese Anbieter werden grün markiert und stehen oben.</div></div></div>
+      <div class="svc">${SERVICES.map(([n, logo]) => `<button class="${myServices.has(provKey(n)) ? "on" : ""}" data-svc="${esc(provKey(n))}">
+        <img src="${logo}" alt="" loading="lazy"><span>${esc(n)}</span></button>`).join("")}</div></div>
     <div class="fsec"><div class="set-row">${svg("account")}<div><b>Angemeldet als</b><div class="facts">${esc(me.name || "unbekannt")}</div></div></div></div>
     <div class="fsec"><div class="set-row">${svg("timer")}<div><b>Statistik</b><div class="facts">
       ${items.length} gespeichert · ${found} Filme/Serien gefunden${avg ? ` · im Schnitt ${secs_(avg)} pro Erkennung` : ""}</div></div></div></div>
@@ -925,6 +983,16 @@ function hideSettings() {
   if (!$("detail").classList.contains("show")) document.body.classList.remove("detail-open");
 }
 $("setBtn").onclick = openSettings;
+$("eBody").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-svc]");
+  if (!b) return;
+  const k = b.dataset.svc;
+  myServices.has(k) ? myServices.delete(k) : myServices.add(k);
+  b.classList.toggle("on", myServices.has(k));
+  try { localStorage.setItem("findthat-services", JSON.stringify([...myServices])); } catch (err) { /* egal */ }
+  await api("api/prefs", { method: "PUT", body: JSON.stringify({ services: [...myServices] }) }).catch(() => {});
+  filmSig = ""; sheetSig = ""; render(); updateFilm();
+});
 $("eBack").onclick = () => (location.hash === "#e" ? history.back() : hideSettings());
 window.addEventListener("popstate", () => { if (location.hash !== "#e" && location.hash !== "#t") hideSettings(); });
 
@@ -1008,6 +1076,8 @@ embedInHa();
 
 adoptTheme();
 api("api/me").then((r) => { me = r; render(); }).catch(() => {});
+try { myServices = new Set(JSON.parse(localStorage.getItem("findthat-services") || "[]")); } catch (e) { /* egal */ }
+api("api/prefs").then((r) => { if (r.services?.length || !myServices.size) myServices = new Set(r.services || []); filmSig = ""; render(); updateFilm(); }).catch(() => {});
 loadStatus();
 setInterval(loadStatus, 15000);
 setInterval(() => { if (!document.activeElement?.matches("input")) load(); }, 4000);

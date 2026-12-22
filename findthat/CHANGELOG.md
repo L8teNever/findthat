@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0
+- Echte Anbieter-Logos und Direktlinks über JustWatch: Antippen öffnet den Film direkt bei Netflix, Prime Video usw., ohne Umweg über TMDB.
+- Sky wird nicht mehr mit WOW zusammengelegt. DVD-/Buchläden fliegen raus, Kanäle und Werbe-Tarife zählen zum Hauptanbieter.
+- Einstellungen: „Meine Streamingdienste“ auswählen. Diese Anbieter stehen als „In deinen Abos“ ganz oben und sind grün markiert, auch in der Übersicht.
+- Angebote werden alle 3 Tage aufgefrischt, ältere Einträge bekommen Logos und Links automatisch.
+
 ## 0.8.0
 - Neue Übersicht: großes Cover links, Film-/Serienname groß daneben, Anbieter-Icons, wer geteilt hat. TikTok-Titel, Hashtags und Autor werden nicht mehr gezeigt. Gruppiert nach Wird erkannt, Anime, Serien, Filme, Sonstiges.
 - Es wird gespeichert, welcher Home-Assistant-Benutzer einen Link geteilt hat. Filter oben rechts: Alle, Nur meine oder nur von einer Person.

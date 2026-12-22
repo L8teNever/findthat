@@ -32,6 +32,7 @@ ITEMS_FILE = DATA_DIR / "items.json"
 THUMB_DIR = DATA_DIR / "thumbs"
 COMMENTS_DIR = DATA_DIR / "comments"
 OPTIONS_FILE = DATA_DIR / "options.json"
+PREFS_FILE = DATA_DIR / "prefs.json"
 STATIC_DIR = Path(__file__).parent / "static"
 PORT = int(os.environ.get("FINDTHAT_PORT", "8099"))
 TTYD_PORT = int(os.environ.get("FINDTHAT_TTYD_PORT", "7681"))
@@ -564,6 +565,25 @@ class App:
         return (h.get("X-Remote-User-Id", ""),
                 h.get("X-Remote-User-Display-Name") or h.get("X-Remote-User-Name", ""))
 
+    def load_prefs(self) -> dict:
+        try:
+            return json.loads(PREFS_FILE.read_text())
+        except (OSError, ValueError):
+            return {}
+
+    async def get_prefs(self, request: web.Request) -> web.Response:
+        uid = self.request_user(request)[0] or "_"
+        return web.json_response(self.load_prefs().get(uid, {"services": []}))
+
+    async def put_prefs(self, request: web.Request) -> web.Response:
+        uid = self.request_user(request)[0] or "_"
+        body = await request.json()
+        services = [str(x)[:60] for x in body.get("services") or []][:60]
+        prefs = self.load_prefs()
+        prefs[uid] = {"services": services}
+        PREFS_FILE.write_text(json.dumps(prefs, ensure_ascii=False))
+        return web.json_response(prefs[uid])
+
     async def me(self, request: web.Request) -> web.Response:
         uid, name = self.request_user(request)
         return web.json_response({"id": uid, "name": self.users.get(uid) or name})
@@ -671,7 +691,18 @@ class App:
                 self.cleanup()
             except Exception as e:  # noqa: BLE001
                 log.warning("Aufräumen fehlgeschlagen: %s", e)
+            await self.refresh_all_offers()
             await asyncio.sleep(6 * 3600)
+
+    async def refresh_all_offers(self) -> None:
+        """Direktlinks/Logos von JustWatch nachladen und alle 3 Tage auffrischen (Angebote ändern sich)."""
+        region = self.options.get("tmdb_region") or "DE"
+        for item in list(self.store.items):
+            m = item.get("media")
+            if m and time.time() - (m.get("offers_time") or 0) > 3 * 86400:
+                await analyze.refresh_offers(self.session, item, region)
+                self.store.save()
+                await asyncio.sleep(1)
 
     # ---------- Terminal (ttyd) ----------
     async def start_ttyd(self) -> None:
@@ -793,6 +824,8 @@ class App:
         app.router.add_get("/api/frame/{id}/{n}", self.frame)
         app.router.add_get("/api/status", self.status)
         app.router.add_get("/api/me", self.me)
+        app.router.add_get("/api/prefs", self.get_prefs)
+        app.router.add_put("/api/prefs", self.put_prefs)
         app.router.add_route("*", "/terminal/{path:.*}", self.terminal)
         app.router.add_get("/terminal", self.terminal_redirect)
         return app
