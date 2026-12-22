@@ -179,6 +179,7 @@ class App:
         self.session: aiohttp.ClientSession | None = None
         self.devices: dict[str, str] = {}
         self.notify_services: set[str] = set()
+        self.device_service: dict[str, str] = {}
         self.panel_path = ADDON_SLUG
         self.options = load_options()
 
@@ -234,7 +235,7 @@ class App:
 
     async def open_app(self, device_id: str) -> None:
         """Öffnet die Home-Assistant-App (Android) auf dem teilenden Handy direkt auf der FindThat-Seite."""
-        service = "mobile_app_" + slugify(self.devices.get(device_id, ""))
+        service = self.device_service.get(device_id, "")
         if service not in self.notify_services:
             try:
                 async with self.session.get(f"{HA_API}/services", headers=self._auth()) as r:
@@ -312,7 +313,13 @@ class App:
                         data = msg.json()
                         if data.get("id") == 1 and data.get("type") == "result":
                             for d in data.get("result") or []:
-                                self.devices[d["id"]] = d.get("name_by_user") or d.get("name") or d["id"]
+                                label = d.get("name_by_user") or d.get("name") or d["id"]
+                                # Das Teilen-Event liefert die mobile_app-Kennung, nicht die Registry-ID
+                                keys = [d["id"]] + [i[1] for i in d.get("identifiers", []) if i[0] == "mobile_app"]
+                                for key in keys:
+                                    self.devices[key] = label
+                                    if d.get("name"):
+                                        self.device_service[key] = "mobile_app_" + slugify(d["name"])
                         elif data.get("id") == 3 and data.get("type") == "result":
                             self.notify_services = set((data.get("result") or {}).get("notify", {}))
                         elif data.get("id") == 4 and data.get("type") == "result":

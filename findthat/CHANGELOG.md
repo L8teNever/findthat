@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.2
+- Fix: Handy wird über die mobile_app-Kennung erkannt, App öffnet sich.
+
 ## 0.2.1
 - Fix: Supervisor-Token wird jetzt gefunden, Teilen kommt an.
 
