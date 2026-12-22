@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.1
+
+- Anime landen nicht mehr bei gleichnamigen Realfilmen: Sagt Claude „Anime“, zählen bei TMDB nur Treffer, die dort als Animation geführt werden (vorher wurde ein Anime-Edit mit #colors zum indischen Film „COLORS“). Kein passender Treffer → die Recherche-Runde übernimmt.
+- Hinweis für Claude: Bei Edits/AMVs nennen Hashtags oft nur Song oder Künstler (#colors #sawanohiroyuki), nicht den Titel.
+
 ## 0.18.0
 
 - **Bildersuche in der Recherche**: Standbilder werden rückwärts im Netz gesucht (wie Google Lens, technisch über Yandex, weil Google die Bildtreffer nur hinter Captcha zeigt). Vier Standbilder laufen automatisch durch, weitere kann Claude selbst schicken (`ft_tools.py bild`). Die Treffer nennen oft direkt den Filmtitel, auch auf Russisch oder Spanisch, oder Schauspieler.

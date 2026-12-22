@@ -33,6 +33,8 @@ HINTS = """- In den Kommentaren steht oft die Antwort, z. B. als Antwort auf "Fi
   der am meisten vorkommt.
 - Hashtags in der Beschreibung nennen oft den Titel, zusammengeschrieben: #goodbyelara = "Goodbye Lara",
   #fyp, #viral, #edit, #movie usw. zählen nicht. Trenne solche Hashtags in Wörter.
+- Bei Edits/AMVs nennen Hashtags oft nur den SONG oder KÜNSTLER der Musik (z. B. #colors #sawanohiroyuki,
+  #phonk, Sänger-, Band- oder Liednamen), nicht den Film/Anime – das ist dann kein Titel.
 - Nennen mehrere Kommentare oder ein Hashtag denselben Titel, ist DAS die Antwort – auch wenn du den Titel
   nicht kennst (Kurzserien, Drama-Apps, neue Serien). Ersetze ihn nie durch einen anderen, bekannteren Titel.
 - "is_anime" nur, wenn es wirklich japanische Animation ist (Zeichentrickbild), nicht bei Realfilm.
@@ -777,9 +779,10 @@ async def tmdb_lookup(session: aiohttp.ClientSession, guess: dict, key: str, reg
                 if any(title_matches(query, {"title": n}) for n in names if n):
                     matching = [r]
                     break
-        if anime:  # japanische Animation bevorzugen, nicht gleichnamige Realverfilmungen
+        if anime:  # nur Animation (japanische bevorzugt), nie gleichnamige Realfilme wie den indischen „COLORS“
             jp = [r for r in results if r.get("original_language") == "ja" and 16 in (r.get("genre_ids") or [])]
-            matching = [r for r in matching if r in jp] or matching or ([] if guess.get("anilist_confirmed") else jp[:1])
+            animated = [r for r in matching if 16 in (r.get("genre_ids") or [])]
+            matching = [r for r in animated if r in jp] or animated or ([] if guess.get("anilist_confirmed") else jp[:1])
         if matching:
             hit = matching[0]
             break
