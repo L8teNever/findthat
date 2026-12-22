@@ -208,6 +208,9 @@ def anilist_media(a: dict) -> dict:
         "rating": round((a.get("averageScore") or 0) / 10, 1),
         "anime": True, "genres": (a.get("genres") or [])[:3],
         "seasons": None, "runtime": None,
+        # AniList kennt keine Staffeln – die Folgen zählen wir als eine Staffel
+        "season_list": [{"n": 1, "name": "Folgen", "episodes": a.get("episodes")}]
+                       if a.get("episodes") and a.get("format") != "MOVIE" else [],
         "flatrate": [], "free": [], "rent": [], "buy": [],
         "watch_link": a.get("siteUrl") or "",
     }
@@ -229,6 +232,77 @@ def with_anilist(guess: dict, a: dict) -> dict:
     elif a.get("format") in ("TV", "TV_SHORT", "ONA", "OVA"):
         g["type"] = "tv"
     return g
+
+
+async def tmdb_search(session: aiohttp.ClientSession, query: str, key: str) -> list[dict]:
+    """Suche nach Filmen, Serien und Anime für die Filme-Seite."""
+    headers, auth = _tmdb_req(key)
+    async with session.get(f"{TMDB}/search/multi", headers=headers,
+                           params={**auth, "query": query, "language": "de-DE", "include_adult": "false"},
+                           timeout=aiohttp.ClientTimeout(total=20)) as r:
+        if r.status == 401:
+            raise RuntimeError("TMDB-Schlüssel ungültig")
+        data = await r.json()
+    out = []
+    for x in data.get("results") or []:
+        kind = x.get("media_type")
+        if kind not in ("movie", "tv"):
+            continue
+        date = x.get("release_date") or x.get("first_air_date") or ""
+        out.append({
+            "key": f"tmdb-{kind}-{x['id']}", "type": kind,
+            "title": x.get("title") or x.get("name") or "",
+            "year": int(date[:4]) if date[:4].isdigit() else None,
+            "poster": TMDB_IMG + "w342" + x["poster_path"] if x.get("poster_path") else "",
+            "anime": x.get("original_language") == "ja" and 16 in (x.get("genre_ids") or []),
+            "rating": round(x.get("vote_average") or 0, 1),
+            "popularity": x.get("popularity") or 0,
+        })
+    return out
+
+
+async def tmdb_season(session: aiohttp.ClientSession, tmdb_id, n: int, key: str) -> list[dict]:
+    headers, auth = _tmdb_req(key)
+    async with session.get(f"{TMDB}/tv/{tmdb_id}/season/{n}", headers=headers,
+                           params={**auth, "language": "de-DE"}, timeout=aiohttp.ClientTimeout(total=20)) as r:
+        data = await r.json()
+    return [{"n": e.get("episode_number"), "name": e.get("name") or "", "date": e.get("air_date") or "",
+             "runtime": e.get("runtime")} for e in data.get("episodes") or []]
+
+
+ANILIST_ID_QUERY = ANILIST_QUERY.replace("($q: String) { Page(perPage: 6) { media(search: $q, type: ANIME)",
+                                         "($id: Int) { Page(perPage: 1) { media(id: $id, type: ANIME)")
+
+
+async def anilist_by_id(session: aiohttp.ClientSession, anilist_id: int) -> dict | None:
+    async with session.post(ANILIST, json={"query": ANILIST_ID_QUERY, "variables": {"id": int(anilist_id)}},
+                            timeout=aiohttp.ClientTimeout(total=15)) as r:
+        data = await r.json(content_type=None)
+    res = (((data.get("data") or {}).get("Page") or {}).get("media")) or []
+    return res[0] if res else None
+
+
+async def anilist_search(session: aiohttp.ClientSession, query: str) -> list[dict]:
+    async with session.post(ANILIST, json={"query": ANILIST_QUERY, "variables": {"q": query}},
+                            timeout=aiohttp.ClientTimeout(total=15)) as r:
+        data = await r.json(content_type=None)
+    out = []
+    for a in (((data.get("data") or {}).get("Page") or {}).get("media")) or []:
+        m = anilist_media(a)
+        out.append({"key": f"anilist-{a['id']}", "type": m["type"], "title": m["title"], "year": m["year"],
+                    "poster": m["poster"], "anime": True, "rating": m["rating"], "popularity": 0})
+    return out
+
+
+def media_key(m: dict | None) -> str:
+    """Eindeutiger Schlüssel für Merkliste/Gesehen."""
+    if not m:
+        return ""
+    if m.get("tmdb_id"):
+        return f"tmdb-{m.get('type') or 'movie'}-{m['tmdb_id']}"
+    if m.get("anilist_id"):
+        return f"anilist-{m['anilist_id']}"
+    return ""
 
 
 async def find_media(session: aiohttp.ClientSession, guess: dict, options: dict) -> dict | None:
@@ -330,9 +404,23 @@ async def tmdb_lookup(session: aiohttp.ClientSession, guess: dict, key: str, reg
             break
     if not hit:
         return None
+    return await tmdb_details(session, hit["media_type"], hit["id"], key, region, anime=anime, guess=guess)
 
-    kind = hit["media_type"]
-    d = await get(f"/{kind}/{hit['id']}", language="de-DE", append_to_response="watch/providers")
+
+async def tmdb_details(session: aiohttp.ClientSession, kind: str, tmdb_id, key: str, region: str = "DE",
+                       anime: bool = False, guess: dict | None = None) -> dict:
+    """Alle Infos zu einem TMDB-Titel (Cover, Inhalt, Anbieter)."""
+    guess = guess or {}
+    headers, auth = _tmdb_req(key)
+
+    async def get(path: str, **params) -> dict:
+        async with session.get(f"{TMDB}{path}", headers=headers, params={**auth, **params},
+                               timeout=aiohttp.ClientTimeout(total=20)) as r:
+            if r.status == 401:
+                raise RuntimeError("TMDB-Schlüssel ungültig")
+            return await r.json()
+
+    d = await get(f"/{kind}/{tmdb_id}", language="de-DE", append_to_response="watch/providers")
     prov = ((d.get("watch/providers") or {}).get("results") or {}).get(region.upper()) or {}
 
     def providers(key_: str) -> list[dict]:
@@ -354,6 +442,8 @@ async def tmdb_lookup(session: aiohttp.ClientSession, guess: dict, key: str, reg
                  and (anime or d.get("original_language") == "ja"),
         "genres": [g["name"] for g in d.get("genres") or []][:3],
         "seasons": d.get("number_of_seasons"),
+        "season_list": [{"n": x.get("season_number"), "name": x.get("name") or "", "episodes": x.get("episode_count") or 0}
+                        for x in d.get("seasons") or [] if (x.get("season_number") or 0) > 0],
         "runtime": d.get("runtime"),
         "flatrate": providers("flatrate"),
         "free": providers("free") + providers("ads"),

@@ -26,6 +26,7 @@ os.environ.setdefault("USE_BUILTIN_RIPGREP", "0")
 os.environ.setdefault("TERM", "xterm-256color")
 
 import analyze  # noqa: E402
+from library import LibraryRoutes  # noqa: E402
 
 DATA_DIR = Path(os.environ.get("FINDTHAT_DATA", "/data"))
 ITEMS_FILE = DATA_DIR / "items.json"
@@ -318,6 +319,7 @@ class App:
         self.analysis_active: set[str] = set()
         self.analysis_queue: list[str] = []  # wartende Einträge in Reihenfolge
         self.ttyd: asyncio.subprocess.Process | None = None
+        self.library = LibraryRoutes(self)
         self.users: dict[str, str] = {}  # HA-User-ID -> Anzeigename (aus person.*)
 
     @property
@@ -469,6 +471,8 @@ class App:
         try:
             async with self.session.get(f"{SUPERVISOR_API}/addons/self/info", headers=self._auth()) as r:
                 info = (await r.json()).get("data", {})
+            if info.get("ingress_entry"):
+                asyncio.create_task(self.library.ensure_panel(info["ingress_entry"]))
             if info and not info.get("ingress_panel"):
                 await self.session.post(f"{SUPERVISOR_API}/addons/self/options",
                                         headers=self._auth(), json={"ingress_panel": True})
@@ -951,6 +955,7 @@ class App:
         app.router.add_get("/api/me", self.me)
         app.router.add_get("/api/prefs", self.get_prefs)
         app.router.add_put("/api/prefs", self.put_prefs)
+        self.library.routes(app)
         app.router.add_route("*", "/terminal/{path:.*}", self.terminal)
         app.router.add_get("/terminal", self.terminal_redirect)
         return app

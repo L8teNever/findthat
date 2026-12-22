@@ -292,6 +292,62 @@
   #term.show { display: flex; }
   #term iframe { flex: 1; border: 0; width: 100%; background: #111318; border-radius: var(--radius); }
   #term .hint { font-size: 12.5px; color: var(--muted); padding: 0 12px 8px; line-height: 1.45; }
+
+  /* ---------- Seite „Filme“ (eigener Eintrag in der Seitenleiste) ---------- */
+  #filme { display: none; }
+  body.view-filme .iconbtn.menubtn { display: none; }
+  body.view-filme #mainWrap, body.view-filme #tabsWrap, body.view-filme #banners, body.view-filme #list { display: none; }
+  body.view-filme #filme { display: block; }
+  .fsearch { display: flex; align-items: center; gap: 10px; margin: 4px 4px 0; padding: 0 14px; height: 48px; border-radius: 24px; background: var(--card); border: 1px solid var(--border); }
+  .fsearch svg { width: 20px; height: 20px; fill: var(--muted); flex: none; }
+  .fsearch input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 16px; }
+  .fsearch button { border: 0; background: none; padding: 4px; cursor: pointer; display: grid; }
+  .fsearch button[hidden] { display: none; }
+  .fsearch button svg { fill: var(--muted); }
+  #fTabs .tab span { color: var(--muted); margin-left: 4px; }
+  #fTabs .tab.on span { color: inherit; opacity: .7; }
+  .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 16px 12px; padding: 14px 16px 40px; }
+  @media (min-width: 900px) { .pgrid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); padding: 18px 24px 40px; } }
+  .pcard { display: block; border: 0; background: none; color: inherit; font: inherit; text-align: left; padding: 0; cursor: pointer; min-width: 0; }
+  .pcard .pp { position: relative; aspect-ratio: 2 / 3; border-radius: 12px; overflow: hidden; background: var(--card) center / cover no-repeat; border: 1px solid var(--border); box-shadow: 0 4px 14px rgba(0,0,0,.25); display: grid; place-items: center; color: var(--muted); }
+  .pcard .pp > svg { width: 34px; height: 34px; fill: currentColor; }
+  .pcard .mk { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; }
+  .pcard .mk span { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.6); backdrop-filter: blur(6px); }
+  .pcard .mk span.seen { background: #2e7d32; }
+  .pcard .mk span.watch { background: var(--primary); }
+  .pcard .mk svg { width: 16px; height: 16px; fill: #fff; }
+  .pcard .prog { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(0,0,0,.5); }
+  .pcard .prog i { display: block; height: 100%; background: #4caf50; }
+  .pcard .pt { margin-top: 7px; font-size: 14px; font-weight: 500; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+  .pcard .ps { font-size: 12px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pcard .po { font-size: 12px; color: #66bb6a; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fempty { padding: 60px 24px; text-align: center; color: var(--muted); }
+  .fempty svg { width: 48px; height: 48px; fill: currentColor; opacity: .5; }
+  .libacts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .libacts .pill { height: 42px; padding: 0 18px; font-size: 14px; }
+  .libacts .pill.on-watch { background: color-mix(in srgb, var(--primary) 22%, transparent); color: var(--primary); }
+  .libacts .pill.on-seen { background: color-mix(in srgb, #4caf50 24%, transparent); color: #66bb6a; }
+  .libacts .others { flex-basis: 100%; font-size: 13px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
+  .libacts .others b { color: var(--text); font-weight: 500; }
+  .season { border-top: 1px solid var(--border); }
+  .season:first-of-type { border-top: 0; }
+  .season summary { display: flex; align-items: center; gap: 10px; padding: 12px 2px; cursor: pointer; list-style: none; }
+  .season summary::-webkit-details-marker { display: none; }
+  .season summary .sn { flex: 1; font-weight: 500; }
+  .season summary .sc { font-size: 13px; color: var(--muted); }
+  .season summary .sc.full { color: #66bb6a; }
+  .eps { display: flex; flex-direction: column; gap: 2px; padding-bottom: 10px; }
+  .ep { display: flex; align-items: center; gap: 12px; padding: 8px 6px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .ep:hover { background: var(--btn); }
+  .ep .ck { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--muted); display: grid; place-items: center; flex: none; }
+  .ep .ck svg { width: 16px; height: 16px; fill: #fff; display: none; }
+  .ep.on .ck { background: #4caf50; border-color: #4caf50; }
+  .ep.on .ck svg { display: block; }
+  .ep .en { flex: 1; min-width: 0; font-size: 14px; }
+  .ep .en small { display: block; color: var(--muted); font-size: 12px; }
+  .ep.on .en { color: var(--muted); }
+  .ep .oth { font-size: 11px; color: #66bb6a; white-space: nowrap; }
+  .sall { margin: 0 0 10px; }
 </style>
 </head>
 <body>
@@ -306,12 +362,23 @@
     <button class="iconbtn" id="filterBtn" title="Filtern"></button>
   </div>
 </div>
-<div class="wrap" style="padding-top:0">
+<div class="wrap" id="tabsWrap" style="padding-top:0">
   <div class="tabs" id="tabs"><span id="fchip" style="margin-left:auto;display:flex"></span></div>
 </div>
 <div id="banners"></div>
 <main id="list"></main>
 <div id="detail"></div>
+<div id="filme">
+  <div class="wrap">
+    <div class="topbar">
+      <button class="iconbtn menubtn" title="Menü"></button>
+      <h1>Filme &amp; Serien <small id="fCount"></small></h1>
+    </div>
+    <div class="fsearch"><span id="fqIc"></span><input id="fq" type="search" placeholder="Film, Serie oder Anime suchen …" autocomplete="off"><button id="fqX" title="Leeren" hidden></button></div>
+  </div>
+  <div class="tabs" id="fTabs"></div>
+  <div id="fList"></div>
+</div>
 <div id="sheet"><div class="sh-back"></div><div class="sh-card"><div class="sh-grab"></div><div id="shBody"></div></div></div>
 <div id="term">
   <div class="wrap" style="padding-bottom:0"><div class="topbar" style="padding-left:4px">
@@ -354,6 +421,7 @@ const MDI = {
   account: "M12,4A4,4 0 0,1 16,8A4,4 0 0,1 12,12A4,4 0 0,1 8,8A4,4 0 0,1 12,4M12,14C16.42,14 20,15.79 20,18V20H4V18C4,15.79 7.58,14 12,14Z",
   group: "M16 17V19H2V17S2 13 9 13 16 17 16 17M12.5 7.5A3.5 3.5 0 1 0 9 11A3.5 3.5 0 0 0 12.5 7.5M15.94 13A5.32 5.32 0 0 1 18 17V19H22V17S22 13.37 15.94 13M15 4A3.39 3.39 0 0 0 13.07 4.59A5 5 0 0 1 13.07 10.41A3.39 3.39 0 0 0 15 11A3.5 3.5 0 0 0 18.5 7.5A3.5 3.5 0 0 0 15 4Z",
   timer: "M12,20A7,7 0 0,1 5,13A7,7 0 0,1 12,6A7,7 0 0,1 19,13A7,7 0 0,1 12,20M19.03,7.39L20.45,5.97C20,5.46 19.55,5 19.04,4.56L17.62,6C16.07,4.74 14.12,4 12,4A9,9 0 0,0 3,13A9,9 0 0,0 12,22C17,22 21,17.97 21,13C21,10.88 20.26,8.93 19.03,7.39M11,14H13V8H11M15,1H9V3H15V1Z",
+  eye: "M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9M12,17A5,5 0 0,1 7,12A5,5 0 0,1 12,7A5,5 0 0,1 17,12A5,5 0 0,1 12,17M12,4.5C7,4.5 2.73,7.61 1,12C2.73,16.39 7,19.5 12,19.5C17,19.5 21.27,16.39 23,12C21.27,7.61 17,4.5 12,4.5Z",
   key: "M7,14A2,2 0 0,1 5,12A2,2 0 0,1 7,10A2,2 0 0,1 9,12A2,2 0 0,1 7,14M12.65,10C11.83,7.67 9.61,6 7,6A6,6 0 0,0 1,12A6,6 0 0,0 7,18C9.61,18 11.83,16.33 12.65,14H17V18H21V14H23V10H12.65Z",
 };
 const svg = (n) => `<svg viewBox="0 0 24 24"><path d="${MDI[n]}"/></svg>`;
@@ -602,6 +670,8 @@ function closeDetail() {
 }
 function hideDetail() {
   detailId = null;
+  libKey = null;
+  libMedia = null;
   $("detail").classList.remove("show");
   document.body.classList.remove("detail-open");
 }
@@ -773,6 +843,7 @@ function filmHtml(i) {
         </div>
       </div>
     </div>
+    ${libActs(m)}
     <div class="fsec"><h4>Wo streamen?</h4>${provHtml(m)}</div>
     ${m.overview ? `<div class="fsec"><h4>Worum geht's?</h4><div class="ov">${esc(m.overview)}</div></div>` : ""}
     </div></div>`;
@@ -950,6 +1021,7 @@ function openPendingFresh() {
 }
 // Fallback ohne Direktlink: nur auf dem Gerät, das selbst geteilt hat
 function checkFresh() {
+  if (FILME) return;
   openPendingFresh();
   if (sheetMode || detailId || $("term").classList.contains("show")) return;
   let mine = "";
@@ -1039,7 +1111,7 @@ document.addEventListener("click", async (e) => {
 // Am Handy zeigt HA über Add-on-Seiten eine eigene flache Kopfzeile. Die blenden wir aus und
 // nutzen unsere schwebende Leiste mit Menü-Knopf; HA schickt uns dafür narrow + Safe-Area.
 function embedInHa() {
-  if (window.parent === window) return;
+  if (window.parent === window || FILME) return; // „Filme“ steckt in einer Karte, da bleibt HA wie es ist
   let root = null;
   const hasHeader = () => { try { return !!root?.querySelector?.(".header"); } catch (e) { return false; } };
   try {
@@ -1132,13 +1204,279 @@ function hideForeignHeaders() {
     if (gained > 0 && after.bottom < winH - 2) fe.style.setProperty("height", `calc(100% + ${Math.round(gained)}px)`, "important");
   } catch (e) { /* anderes Origin */ }
 }
+// ---------- Filme: Merkliste, Gesehen und Folgen – jede Person hat ihre eigene Liste ----------
+const FILME = new URLSearchParams(location.search).get("view") === "filme";
+let lib = { me: "", users: {}, lists: {}, titles: {} }, libTab = "watch", libKey = null, libMedia = null;
+let fRes = null, fSeq = 0, fTimer = null;
+const seasonEps = {};
+const mediaKey = (m) => !m ? "" : m.tmdb_id ? `tmdb-${m.type}-${m.tmdb_id}` : m.anilist_id ? `anilist-${m.anilist_id}` : "";
+const myList = () => lib.lists[lib.me] || { watch: {}, seen: {}, eps: {} };
+const uname = (uid) => lib.users[uid] || "Jemand";
+const joinNames = (a) => a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " und " + a.at(-1);
+const epTotal = (m) => (m?.season_list || []).reduce((n, s) => n + (s.episodes || 0), 0);
+async function loadLib() { try { lib = await api("api/lib"); } catch (e) { console.error(e); } }
+function titleFor(key) {
+  if (lib.titles[key]) return lib.titles[key];
+  if (libMedia && libKey === key) return libMedia;
+  return items.find((i) => mediaKey(i.media) === key)?.media || null;
+}
+// Was die anderen mit dem Titel gemacht haben
+function others(key) {
+  const o = { seen: [], watch: [], eps: [] };
+  for (const [uid, l] of Object.entries(lib.lists)) {
+    if (uid === lib.me) continue;
+    if (l.seen?.[key]) o.seen.push(uname(uid));
+    else if (l.eps?.[key]?.length) o.eps.push([uname(uid), l.eps[key].length]);
+    else if (l.watch?.[key]) o.watch.push(uname(uid));
+  }
+  return o;
+}
+function othersLine(key) {
+  const o = others(key);
+  if (o.seen.length) return `✓ ${joinNames(o.seen)}`;
+  if (o.eps.length) return `${o.eps[0][0]} schaut gerade`;
+  if (o.watch.length) return `${joinNames(o.watch)} will's sehen`;
+  return "";
+}
+
+function libActsInner(key) {
+  const l = myList(), w = !!l.watch[key], s = !!l.seen[key], o = others(key);
+  const tot = epTotal(titleFor(key)), eps = l.eps[key]?.length || 0;
+  const lines = [
+    !s && eps ? `<div>Du hast <b>${eps}${tot ? ` von ${tot}` : ""}</b> Folge${eps === 1 && !tot ? "" : "n"} gesehen</div>` : "",
+    o.seen.length ? `<div><b>${esc(joinNames(o.seen))}</b> ${o.seen.length > 1 ? "haben" : "hat"} das schon gesehen</div>` : "",
+    ...o.eps.map(([n, c]) => `<div><b>${esc(n)}</b> hat ${c}${tot ? ` von ${tot}` : ""} Folge${c === 1 && !tot ? "" : "n"} gesehen</div>`),
+    o.watch.length ? `<div><b>${esc(joinNames(o.watch))}</b> ${o.watch.length > 1 ? "wollen" : "will"} das auch sehen</div>` : "",
+  ].join("");
+  return `<button class="pill ${w ? "on-watch" : ""}" data-lib="watch">${svg(w ? "check" : "bookmark")}${w ? "Auf der Merkliste" : "Möchte ich schauen"}</button>
+    <button class="pill ${s ? "on-seen" : ""}" data-lib="seen">${svg(s ? "check" : "eye")}${s ? "Gesehen" : "Schon gesehen"}</button>
+    ${lines ? `<div class="others">${lines}</div>` : ""}`;
+}
+function libActs(m) {
+  const key = mediaKey(m);
+  return key ? `<div class="libacts" data-key="${esc(key)}">${libActsInner(key)}</div>` : "";
+}
+function refreshLibUI() {
+  document.querySelectorAll(".libacts").forEach((el) => { el.innerHTML = libActsInner(el.dataset.key); });
+  document.querySelectorAll("#detail .season").forEach((el) => {
+    seasonHead(el);
+    const eps = seasonEps[`${libKey}|${el.dataset.n}`];
+    if (el.open && eps) renderEps(el, eps);
+  });
+  if (FILME) renderFilme();
+}
+async function libMark(key, which, on) {
+  lib.lists[lib.me] = await api("api/lib/mark", { method: "POST", body: JSON.stringify({ key, list: which, on }) });
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-lib]");
+  if (!b) return;
+  const key = b.closest(".libacts").dataset.key, which = b.dataset.lib;
+  b.disabled = true;
+  try { await libMark(key, which, !myList()[which][key]); await loadLib(); }
+  catch (err) { alert(err.message); }
+  refreshLibUI();
+});
+
+// Übersicht: Suche oben, darunter Merkliste / Gesehen / Von anderen
+function famKeys() {
+  const l = myList(), t = {};
+  for (const [uid, x] of Object.entries(lib.lists)) {
+    if (uid === lib.me) continue;
+    for (const k of ["watch", "seen"]) for (const [key, ts] of Object.entries(x[k] || {}))
+      if (!l.watch[key] && !l.seen[key]) t[key] = Math.max(t[key] || 0, ts);
+  }
+  return Object.entries(t).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+}
+function pcard(key, m) {
+  const l = myList(), s = l.seen[key], w = l.watch[key], eps = l.eps[key]?.length || 0, tot = epTotal(lib.titles[key] || m);
+  const o = othersLine(key);
+  return `<button class="pcard" data-key="${esc(key)}">
+    <div class="pp" style="${m.poster ? `background-image:url('${esc(m.poster)}')` : ""}">${m.poster ? "" : svg("film")}
+      <div class="mk">${w ? `<span class="watch">${svg("bookmark")}</span>` : ""}${s ? `<span class="seen">${svg("check")}</span>` : ""}</div>
+      ${!s && eps && tot ? `<div class="prog"><i style="width:${Math.min(100, Math.round(eps / tot * 100))}%"></i></div>` : ""}
+    </div>
+    <div class="pt">${esc(m.title || "?")}</div>
+    <div class="ps">${esc([kind(m.type, m.anime), m.year].filter(Boolean).join(" · "))}</div>
+    ${o ? `<div class="po">${esc(o)}</div>` : ""}
+  </button>`;
+}
+function renderFilme() {
+  const l = myList(), fam = famKeys();
+  const tabs = [["watch", "Merkliste", Object.keys(l.watch).length], ["seen", "Gesehen", Object.keys(l.seen).length], ["family", "Von anderen", fam.length]];
+  $("fTabs").style.display = fRes !== null ? "none" : "";
+  $("fTabs").innerHTML = tabs.map(([k, lbl, n]) => `<button class="tab ${libTab === k ? "on" : ""}" data-ftab="${k}">${lbl}<span>${n}</span></button>`).join("");
+  const empty = (txt) => `<div class="fempty">${svg("film")}<br>${txt}</div>`;
+  let html;
+  if (fRes === "loading") html = `<div class="fempty"><div class="ring" style="margin:0 auto"></div></div>`;
+  else if (fRes !== null) html = fRes.length ? `<div class="pgrid">${fRes.map((r) => pcard(r.key, lib.titles[r.key] || r)).join("")}</div>` : empty("Nichts gefunden.");
+  else {
+    const keys = libTab === "family" ? fam : Object.entries(l[libTab]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+    html = keys.length ? `<div class="pgrid">${keys.map((k) => pcard(k, lib.titles[k] || {})).join("")}</div>` : empty({
+      watch: "Deine Merkliste ist leer.<br>Such oben einen Film, eine Serie oder einen Anime.",
+      seen: "Noch nichts als gesehen markiert.",
+      family: "Die anderen haben noch nichts auf ihren Listen.",
+    }[libTab]);
+  }
+  $("fList").innerHTML = html;
+}
+function filmeSearch() {
+  const q = $("fq").value.trim();
+  $("fqX").hidden = !q;
+  clearTimeout(fTimer);
+  if (q.length < 2) { fSeq++; fRes = null; return renderFilme(); }
+  fTimer = setTimeout(async () => {
+    const n = ++fSeq;
+    if (fRes === null) { fRes = "loading"; renderFilme(); }
+    let r = [];
+    try { r = await api("api/lib/search?q=" + enc(q)); } catch (e) { console.error(e); }
+    if (n === fSeq) { fRes = Array.isArray(r) ? r : []; renderFilme(); }
+  }, 350);
+}
+$("fq").addEventListener("input", filmeSearch);
+$("fqX").onclick = () => { $("fq").value = ""; filmeSearch(); $("fq").focus(); };
+$("fTabs").addEventListener("click", (e) => {
+  const t = e.target.closest("[data-ftab]");
+  if (t) { libTab = t.dataset.ftab; renderFilme(); }
+});
+$("fList").addEventListener("click", (e) => {
+  const c = e.target.closest(".pcard");
+  if (c) openTitle(c.dataset.key, (Array.isArray(fRes) && fRes.find((r) => r.key === c.dataset.key)) || {});
+});
+
+// Detailseite eines Titels (gleicher Aufbau wie bei geteilten Videos)
+function openTitle(key, base = {}) {
+  detailId = null;
+  libKey = key;
+  libMedia = lib.titles[key] || base;
+  const d = $("detail");
+  d.innerHTML = `<div class="wrap"><div class="topbar" style="padding-left:4px">
+      <button class="iconbtn" id="dBack" title="Zurück">${svg("back")}</button>
+      <h1 id="dTitle" style="font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(libMedia.title || "")}</h1>
+      <button class="iconbtn" id="dReload" title="Neu laden">${svg("refresh")}</button>
+    </div></div>
+    <div class="d-body" id="tBody">${titleHtml(libMedia, !lib.titles[key])}</div>`;
+  d.querySelectorAll(".season").forEach(seasonHead);
+  d.classList.add("show");
+  document.body.classList.add("detail-open");
+  d.scrollTop = 0;
+  $("dBack").onclick = closeDetail;
+  $("dReload").onclick = () => fetchTitle(key, true);
+  if (location.hash !== "#c") history.pushState(null, "", "#c");
+  fetchTitle(key, false);
+}
+async function fetchTitle(key, force) {
+  try {
+    const m = await api(`api/lib/title?key=${enc(key)}${force ? "&force=1" : ""}`);
+    if (libKey !== key) return;
+    libMedia = m;
+    if (force) for (const k of Object.keys(seasonEps)) if (k.startsWith(key + "|")) delete seasonEps[k];
+    $("tBody").innerHTML = titleHtml(m);
+    $("tBody").querySelectorAll(".season").forEach(seasonHead);
+    $("dTitle").textContent = m.title || "";
+  } catch (e) {
+    if (libKey === key) $("tBody").insertAdjacentHTML("beforeend", `<div class="fsec facts">Konnte nicht geladen werden: ${esc(e.message)}</div>`);
+  }
+}
+function titleHtml(m, loading = false) {
+  const blur = m.poster ? `<div class="bgblur" style="background-image:url('${esc(m.poster)}')"></div>` : "";
+  const img = (cls) => m.poster ? `<img class="${cls}" src="${esc(m.poster)}" alt="" onerror="this.remove()">` : "";
+  const seasons = m.season_list || [];
+  return `<div class="flay">
+    <aside class="fside">${img("bigposter")}</aside>
+    <div class="fmain">
+      <div class="fhero">${blur}<div class="in">${img("poster")}<div class="main">
+        <div class="kicker">${kind(m.type, m.anime)}</div>
+        <h2>${esc(m.title || "?")}</h2>
+        <div class="facts">${esc(factsOf(m))}</div>
+      </div></div></div>
+      <div class="libacts" data-key="${esc(libKey)}">${libActsInner(libKey)}</div>
+      <div class="fsec"><h4>Wo streamen?</h4>${loading ? `<div class="skel" style="width:60%"></div><div class="skel" style="width:40%"></div>` : provHtml(m)}</div>
+      ${m.overview ? `<div class="fsec"><h4>Worum geht's?</h4><div class="ov">${esc(m.overview)}</div></div>` : ""}
+      ${seasons.length ? `<div class="fsec"><h4>Folgen</h4>${seasons.map((s) => `<details class="season" data-n="${s.n}" data-total="${s.episodes || 0}">
+          <summary><span class="sn">${esc(s.name || `Staffel ${s.n}`)}</span><span class="sc"></span></summary>
+          <div class="eps"><div class="skel" style="width:70%"></div></div></details>`).join("")}</div>` : ""}
+    </div></div>`;
+}
+// Zähler „3/12“ neben der Staffel
+function seasonHead(el) {
+  const key = libKey, n = el.dataset.n, total = +el.dataset.total, l = myList();
+  const done = l.seen[key] ? total : (l.eps[key] || []).filter((x) => x.split("x")[0] === n).length;
+  const sc = el.querySelector(".sc");
+  sc.textContent = total ? `${done}/${total}` : done ? `${done} gesehen` : "";
+  sc.classList.toggle("full", !!total && done >= total);
+}
+function renderEps(el, eps) {
+  const key = libKey, n = el.dataset.n, l = myList(), all = !!l.seen[key];
+  const have = new Set(l.eps[key] || []);
+  const oth = Object.entries(lib.lists).filter(([u]) => u !== lib.me);
+  const ids = eps.map((e) => `${n}x${e.n}`), full = all || ids.every((i) => have.has(i));
+  el.querySelector(".eps").innerHTML = (eps.length ? `<button class="pill sall" data-sall>${svg(full ? "close" : "check")}${full ? "Staffel doch nicht gesehen" : "Ganze Staffel gesehen"}</button>` : `<div class="facts">Keine Folgen bekannt.</div>`) +
+    eps.map((e) => {
+      const id = `${n}x${e.n}`;
+      const who = oth.filter(([, x]) => x.seen?.[key] || x.eps?.[key]?.includes(id)).map(([u]) => uname(u));
+      const sub = [e.date && new Date(e.date).toLocaleDateString("de-DE"), e.runtime && `${e.runtime} Min.`].filter(Boolean).join(" · ");
+      return `<button class="ep ${all || have.has(id) ? "on" : ""}" data-ep="${id}"><span class="ck">${svg("check")}</span>
+        <span class="en">${e.name ? `${e.n}. ${esc(e.name)}` : `Folge ${e.n}`}${sub ? `<small>${sub}</small>` : ""}</span>
+        ${who.length ? `<span class="oth">✓ ${esc(who.join(", "))}</span>` : ""}</button>`;
+    }).join("");
+  seasonHead(el);
+}
+async function loadSeason(el) {
+  const key = libKey, n = +el.dataset.n, total = +el.dataset.total, ck = `${key}|${n}`;
+  if (!seasonEps[ck]) {
+    let eps = [];
+    try { eps = await api(`api/lib/season?key=${enc(key)}&n=${n}`); } catch (e) { console.error(e); }
+    // Ohne Folgenliste (z. B. nur bei AniList) gibt es wenigstens die Nummern
+    if (!Array.isArray(eps) || !eps.length) eps = Array.from({ length: total }, (_, i) => ({ n: i + 1 }));
+    seasonEps[ck] = eps;
+  }
+  if (libKey === key) renderEps(el, seasonEps[ck]);
+}
+$("detail").addEventListener("toggle", (e) => {
+  if (e.target.matches?.(".season") && e.target.open) loadSeason(e.target);
+}, true);
+$("detail").addEventListener("click", async (e) => {
+  const ep = e.target.closest(".ep"), sall = e.target.closest("[data-sall]");
+  if (!ep && !sall) return;
+  const el = e.target.closest(".season"), key = libKey, n = el.dataset.n;
+  const eps = seasonEps[`${key}|${n}`] || [], ids = eps.map((x) => `${n}x${x.n}`);
+  const l = myList(), have = new Set(l.eps[key] || []);
+  let send, on;
+  try {
+    if (l.seen[key]) {
+      // Ganz gesehen: erst „gesehen“ zurücknehmen, dann den Rest der Staffel als Folgen behalten
+      const every = (titleFor(key)?.season_list || []).flatMap((x) =>
+        (seasonEps[`${key}|${x.n}`] || Array.from({ length: x.episodes || 0 }, (_, i) => ({ n: i + 1 }))).map((y) => `${x.n}x${y.n}`));
+      await libMark(key, "seen", false);
+      send = every.filter((i) => (ep ? i !== ep.dataset.ep : !ids.includes(i)));
+      on = true;
+    } else if (ep) { send = [ep.dataset.ep]; on = !have.has(ep.dataset.ep); }
+    else { send = ids; on = !ids.every((i) => have.has(i)); }
+    if (send.length) lib.lists[lib.me] = await api("api/lib/episode", { method: "POST", body: JSON.stringify({ key, eps: send, on }) });
+    // Alle Folgen durch? Dann ist die Serie gesehen
+    const tot = epTotal(titleFor(key)), mine = myList();
+    if (on && tot && (mine.eps[key] || []).length >= tot && !mine.seen[key]) await libMark(key, "seen", true);
+    await loadLib();
+  } catch (err) { alert(err.message); }
+  refreshLibUI();
+});
+
 document.querySelectorAll(".menubtn").forEach((b) => {
   b.innerHTML = svg("menu");
   b.onclick = () => window.parent.postMessage({ type: "home-assistant/toggle-menu" }, "*");
 });
+if (FILME) {
+  document.body.classList.add("view-filme");
+  $("fqIc").innerHTML = svg("search");
+  $("fqX").innerHTML = svg("close");
+  renderFilme();
+}
 embedInHa();
 
 adoptTheme();
+loadLib().then(refreshLibUI);
+setInterval(() => { if (!document.hidden && !document.activeElement?.matches("input")) loadLib().then(refreshLibUI); }, 30000);
 api("api/me").then((r) => { me = r; render(); }).catch(() => {});
 loadStatus();
 setInterval(loadStatus, 15000);

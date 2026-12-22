@@ -45,6 +45,12 @@ Nach jedem geteilten Video lädt FindThat das Video, zieht 6 Standbilder heraus 
 
 Alles liegt in `/data` des Add-ons und ist damit in den Home-Assistant-Backups enthalten.
 
+## Filme in der Seitenleiste
+
+Das Add-on legt beim Start ein Dashboard „Filme“ an (Seitenleiste, Symbol Filmrolle mit Stern). Dort suchst du oben nach Filmen, Serien und Anime und siehst, wo sie laufen. Jede Person hat ihre eigene Merkliste und „Gesehen“-Liste, bei Serien auch einzelne Folgen. Was die anderen gesehen haben oder sehen wollen, steht bei jedem Titel dabei.
+
+Taucht der Eintrag nicht auf, die App bzw. den Browser einmal neu laden. Die Seite läuft über Ingress und funktioniert deshalb nur für Administratoren.
+
 ## Wer hat geteilt?
 
 FindThat merkt sich, welcher Home-Assistant-Benutzer einen Link geteilt hat (über die Personen in HA). Über das Filter-Symbol oben rechts zeigst du alle, nur deine oder nur die Links einer bestimmten Person. Die Auswahl bleibt im Browser gespeichert.

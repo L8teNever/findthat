@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.0
+- Neuer Eintrag „Filme“ in der Seitenleiste: oben Filme, Serien und Anime suchen (TMDB, sonst AniList), mit Cover und wo sie laufen.
+- Jede Person hat ihre eigene Merkliste („Möchte ich schauen“) und eigene „Gesehen“-Liste. Bei Serien lassen sich einzelne Folgen oder ganze Staffeln abhaken; sind alle Folgen durch, gilt die Serie als gesehen.
+- Man sieht, was die anderen gemacht haben: „Anna hat das schon gesehen“, wer gerade welche Folge schaut und unter „Von anderen“ ihre Listen.
+- Die Knöpfe gibt es auch auf der Detailseite geteilter Videos.
+- Das Add-on legt dafür das Dashboard `findthat-filme` und die Karte `/local/findthat/filme-card.js` selbst an (braucht Zugriff auf den HA-Konfigordner).
+
 ## 0.12.3
 - Detailseite am PC zweispaltig: links großes Cover mit Link zum Original-Video, rechts Titel, „Wo streamen?“ und „Worum geht's?“. Am Handy bleibt alles wie bisher.
 
